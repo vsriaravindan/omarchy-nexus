@@ -1,0 +1,18 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="HudBackground.qml">HudBackground.qml</file>
+        <file alias="NexusMark.qml">NexusMark.qml</file>
+        <file alias="HudButton.qml">HudButton.qml</file>
+        <file alias="HudToggle.qml">HudToggle.qml</file>
+        <file alias="HudSlider.qml">HudSlider.qml</file>
+        <file alias="HudChoice.qml">HudChoice.qml</file>
+        <file alias="HudGroupHeader.qml">HudGroupHeader.qml</file>
+        <file alias="SettingRow.qml">SettingRow.qml</file>
+        <file alias="SidebarItem.qml">SidebarItem.qml</file>
+        <file alias="HudHelp.qml">HudHelp.qml</file>
+        <file alias="HudConfirm.qml">HudConfirm.qml</file>
+        <file alias="HudWifi.qml">HudWifi.qml</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+    </qresource>
+</RCC>

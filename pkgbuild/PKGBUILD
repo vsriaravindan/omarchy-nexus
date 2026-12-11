@@ -1,0 +1,30 @@
+# Maintainer: Sri <sri@localhost>
+pkgname=nexus
+pkgver=1.0.0
+pkgrel=3
+pkgdesc="Futuristic control center for the Omarchy desktop"
+arch=('x86_64')
+url="https://github.com/sri/nexus"
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'hicolor-icon-theme')
+makedepends=('qt6-base' 'qt6-declarative')
+source=()
+sha256sums=()
+
+build() {
+    cd "$startdir/.."
+    rm -rf build
+    mkdir -p build
+    cd build
+    qmake6 ../nexus.pro
+    make -j"$(nproc)"
+}
+
+package() {
+    cd "$startdir/.."
+    install -Dm755 build/nexus "$pkgdir/usr/bin/nexus"
+    install -Dm644 pkgbuild/nexus.desktop "$pkgdir/usr/share/applications/nexus.desktop"
+    install -Dm644 pkgbuild/nexus.svg \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/nexus.svg"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/nexus/LICENSE"
+}

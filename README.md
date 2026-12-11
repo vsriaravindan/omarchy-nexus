@@ -1,0 +1,108 @@
+# Nexus
+
+![Nexus — the Appearance sector](assets/nexus.png)
+
+Nexus is a futuristic control center for the Omarchy desktop: one window for
+every setting that otherwise lives across the Omarchy menu, `omarchy` CLI,
+Hyprland, NetworkManager, PipeWire and the shell. It follows the active Omarchy
+theme live — the accent, the palette, and Hyprland's window rounding — and it is
+driven from the keyboard first.
+
+Built as a native Qt Quick app, like Omarchy's own apps: C++ owns state and
+processes, QML owns layout and interaction.
+
+## Sectors
+
+| Sector | What is in it |
+| --- | --- |
+| **Appearance** | Theme, wallpaper (next or picker), monospace font, bar position and material, bar visibility, dock position and auto-hide, text size, window corners |
+| **Display** | Brightness, internal display, mirroring, night-light warmth, active outputs, monitor layout editor |
+| **Input** | Current layout, next layout, keyboard setup, input methods, input config, keybindings |
+| **Network** | Wi-Fi radio, active network, in-app network scan and join, DNS provider, Bluetooth power, connected devices |
+| **Sound** | Output volume, mute, output device, microphone mute, input device |
+| **Power** | Power profile, battery, stay-awake, screensaver, suspend, log out, reboot, shut down |
+| **System** | Update state, updater, package channel, browser, terminal, editor, agent, language, time zone |
+| **Security** | Lock now, enrolled fingerprints, privilege prompt, lock-screen auth, firewall, disk encryption |
+| **About** | Machine, CPU, GPU, memory, storage, kernel, Omarchy version, session, theme, and a copyable system report |
+
+![Joining a wireless network without leaving Nexus](assets/wifi.png)
+
+Everything is live: the window re-reads the machine after an action and when it
+regains focus, and the header shows battery, Wi-Fi, volume, update and time.
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓` / `J` `K` | Move between controls |
+| `←` `→` / `H` `L` | Change the selected value |
+| `Enter` / `Space` | Apply, open, or toggle |
+| `Tab` / `Shift+Tab` | Next or previous sector |
+| `/` or `Ctrl+F` | Search every control |
+| `?` | Show the full keyboard map |
+| `Ctrl+R` | Re-read the machine |
+| `Esc` | Clear search / close an overlay |
+| `Y` | Confirm a dangerous action |
+| `Ctrl+Q` | Quit Nexus |
+
+## Build and install
+
+Nexus needs the Qt 6 stack and, of course, Omarchy.
+
+```sh
+bin/build      # qmake6 + make into build/nexus
+bin/test       # Qt Test suite, offscreen
+bin/install    # makepkg -fsi + the top-panel launcher
+```
+
+Or manually:
+
+```sh
+cd pkgbuild
+makepkg -fsi
+```
+
+After installation, Nexus appears in the Omarchy app launcher (`Super + Space`).
+
+### Top-panel launcher
+
+The bar widget ships in `plugin/sri.nexus`. Install it into the user's shell
+plugin directory and put it on the bar:
+
+```sh
+bin/install-panel
+```
+
+That validates the plugin, enables it, and moves it before `omarchy.power`,
+so a cyan gear sits next to the power controls. Left-click opens (or raises)
+Nexus; right-click opens the Omarchy menu. Running it twice is harmless.
+
+The widget is for Omarchy's Quickshell bar. The app itself also runs on older
+Omarchy releases; only the panel entry is version-specific.
+
+### Removing it
+
+```sh
+sudo pacman -Rns nexus
+rm -rf ~/.config/omarchy/plugins/sri.nexus
+omarchy plugin disable sri.nexus     # removes it from the bar
+```
+
+## Notes
+
+- Nexus never edits Omarchy's files directly. Every control runs a documented
+  Omarchy CLI command or a standard Linux tool (`hyprctl`, `pw-dump`, `wpctl`,
+  `nmcli`, `bluetoothctl`, `brightnessctl`, `timedatectl`).
+- Changing DNS or the language can require authentication; Omarchy's polkit
+  agent puts the prompt on screen. Switching the package channel opens a
+  floating terminal because it needs `sudo`.
+- Updates open in a terminal (`omarchy update`) so the interactive steps stay
+  visible.
+- Wi-Fi secrets are handed to `nmcli` directly and never stored by Nexus.
+- Theme, font and language changes are re-read live by the app, so the window
+  re-themes itself without a restart.
+
+## License
+
+MIT. The theme watcher, translator and project layout follow Omarchy's app
+templates and Omacut (MIT, David Heinemeier Hansson). See `LICENSE`.

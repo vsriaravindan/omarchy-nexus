@@ -1,0 +1,19 @@
+#!/bin/sh
+# Install the Nexus launcher into the Omarchy bar's right-hand group.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+DEST="$HOME/.config/omarchy/plugins/sri.nexus"
+
+mkdir -p "$HOME/.config/omarchy/plugins"
+rm -rf "$DEST"
+cp -R "$ROOT/plugin/sri.nexus" "$DEST"
+
+omarchy plugin validate "$DEST"
+# A freshly copied widget starts disabled; enable it first so the bar command
+# accepts it, then move it to the right-hand group.
+omarchy plugin enable sri.nexus || true
+omarchy bar move sri.nexus --before omarchy.power || \
+    omarchy bar put sri.nexus --before omarchy.power
+
+echo "Installed the Nexus bar launcher in $DEST"

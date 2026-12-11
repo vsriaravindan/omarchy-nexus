@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Nexus
+GenericName=Settings
+Comment=Omarchy control center
+Exec=nexus
+Icon=nexus
+Terminal=false
+Categories=Settings;
+Keywords=settings;control;omarchy;theme;wallpaper;network;audio;display;power;security;about;
+StartupNotify=true
+StartupWMClass=nexus

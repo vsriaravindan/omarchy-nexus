@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "sri.nexus",
+  "name": "Nexus",
+  "version": "1.0.0",
+  "author": "sri",
+  "description": "Launches the Nexus control center from the Omarchy bar",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Nexus",
+    "description": "Open the Nexus control center for every Omarchy setting",
+    "category": "System",
+    "allowMultiple": false
+  }
+}
