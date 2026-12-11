@@ -19,6 +19,7 @@ const QHash<QString, QString> kDefaults{
     {"darker_background", "#03040a"},
     {"lighter_background", "#0b1224"},
     {"foreground", "#d6e9ff"},
+    {"light_foreground", "#eaf6ff"},
     {"dark_foreground", "#5b7396"},
     {"selection", "#12233a"},
     {"red", "#ff3b5c"},

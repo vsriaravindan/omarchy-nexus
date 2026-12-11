@@ -19,7 +19,7 @@ Item {
         text: root.value ? qsTr("ON") : qsTr("OFF")
         color: root.value
             ? theme.accent
-            : Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+            : theme.softForeground
         font.family: "JetBrainsMono Nerd Font"
         font.pixelSize: 9
         font.letterSpacing: 1.2

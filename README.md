@@ -9,7 +9,9 @@ theme live — the accent, the palette, and Hyprland's window rounding — and i
 driven from the keyboard first.
 
 Built as a native Qt Quick app, like Omarchy's own apps: C++ owns state and
-processes, QML owns layout and interaction.
+processes, QML owns layout and interaction. Text uses the theme's light
+foreground at near-full opacity, so labels, descriptions, dialogs and hints stay
+bright on dark wallpapers; group captions use the accent.
 
 ## Sectors
 

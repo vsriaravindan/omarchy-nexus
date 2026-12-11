@@ -505,7 +505,7 @@ ApplicationWindow {
                             spacing: 0
                             Text {
                                 text: "NEXUS"
-                                color: theme.foreground
+                                color: theme.brightForeground
                                 font.family: win.mono
                                 font.pixelSize: 19
                                 font.letterSpacing: 6
@@ -545,7 +545,7 @@ ApplicationWindow {
                                 anchors.leftMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "\uf002"
-                                color: searchField.activeFocus ? theme.accent : theme.muted
+                                color: searchField.activeFocus ? theme.accent : theme.softForeground
                                 font.family: win.mono
                                 font.pixelSize: 11
                             }
@@ -555,7 +555,7 @@ ApplicationWindow {
                                 anchors.fill: parent
                                 leftPadding: 30
                                 rightPadding: 22
-                                color: theme.foreground
+                                color: theme.brightForeground
                                 font.family: win.mono
                                 font.pixelSize: 10
                                 inputMethodHints: Qt.ImhNoPredictiveText
@@ -592,7 +592,7 @@ ApplicationWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("SEARCH SETTINGS")
                                 visible: searchField.text.length === 0
-                                color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.8)
+                                color: theme.faintForeground
                                 font.family: win.mono
                                 font.pixelSize: 9
                                 font.letterSpacing: 1.2
@@ -604,7 +604,7 @@ ApplicationWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "×"
                                 visible: searchField.text.length > 0
-                                color: theme.muted
+                                color: theme.softForeground
                                 font.family: win.mono
                                 font.pixelSize: 14
 
@@ -636,7 +636,7 @@ ApplicationWindow {
                             Text {
                                 text: (backend.vitals.batteryPercent !== undefined
                                     ? backend.vitals.batteryPercent : 0) + "%"
-                                color: backend.vitals.batteryPercent <= 20 ? theme.yellow : theme.foreground
+                                color: backend.vitals.batteryPercent <= 20 ? theme.yellow : theme.brightForeground
                                 font.family: win.mono
                                 font.pixelSize: 9
                             }
@@ -646,7 +646,7 @@ ApplicationWindow {
                             spacing: 4
                             Text {
                                 text: backend.vitals.wifiEnabled === true ? "\uf1eb" : "\uf00d"
-                                color: backend.vitals.wifiEnabled === true ? theme.accent : theme.muted
+                                color: backend.vitals.wifiEnabled === true ? theme.accent : theme.softForeground
                                 font.family: win.mono
                                 font.pixelSize: 11
                             }
@@ -654,7 +654,7 @@ ApplicationWindow {
                                 text: backend.vitals.wifiEnabled === true
                                     ? (backend.vitals.wifiSignal || 0) + "%"
                                     : qsTr("OFF")
-                                color: theme.foreground
+                                color: theme.brightForeground
                                 font.family: win.mono
                                 font.pixelSize: 9
                             }
@@ -672,7 +672,7 @@ ApplicationWindow {
                                 text: backend.vitals.muted === true
                                     ? qsTr("MUTE")
                                     : (backend.vitals.volume || 0) + "%"
-                                color: backend.vitals.muted === true ? theme.yellow : theme.foreground
+                                color: backend.vitals.muted === true ? theme.yellow : theme.brightForeground
                                 font.family: win.mono
                                 font.pixelSize: 9
                             }
@@ -701,7 +701,7 @@ ApplicationWindow {
                             spacing: 0
                             Text {
                                 text: Qt.formatTime(win.now, "HH:mm:ss")
-                                color: theme.foreground
+                                color: theme.brightForeground
                                 font.family: win.mono
                                 font.pixelSize: 14
                                 font.letterSpacing: 1.0
@@ -712,7 +712,7 @@ ApplicationWindow {
                                     var language = translator.language
                                     return Qt.formatDate(win.now, "ddd dd MMM").toUpperCase()
                                 }
-                                color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+                                color: theme.softForeground
                                 font.family: win.mono
                                 font.pixelSize: 7
                                 font.letterSpacing: 1.2
@@ -756,7 +756,7 @@ ApplicationWindow {
                             spacing: 6
                             Text {
                                 text: qsTr("SECTORS")
-                                color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.85)
+                                color: theme.softForeground
                                 font.family: win.mono
                                 font.pixelSize: 8
                                 font.letterSpacing: 2.0
@@ -816,7 +816,7 @@ ApplicationWindow {
 
                             Text {
                                 text: qsTr("LIVE LINK")
-                                color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+                                color: theme.softForeground
                                 font.family: win.mono
                                 font.pixelSize: 8
                                 font.letterSpacing: 1.4
@@ -826,7 +826,7 @@ ApplicationWindow {
 
                             Text {
                                 text: "v1.0"
-                                color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.6)
+                                color: theme.faintForeground
                                 font.family: win.mono
                                 font.pixelSize: 8
                             }
@@ -890,7 +890,7 @@ ApplicationWindow {
                                         text: win.searchText.trim() !== ""
                                             ? qsTr("SEARCH RESULTS")
                                             : (win.currentSection ? win.currentSection.title : qsTr("INITIALIZING"))
-                                        color: theme.foreground
+                                        color: theme.brightForeground
                                         font.family: win.mono
                                         font.pixelSize: 25
                                         font.letterSpacing: 3.0
@@ -903,7 +903,7 @@ ApplicationWindow {
                                         text: win.searchText.trim() !== ""
                                             ? qsTr("Every matching control across all sectors.")
                                             : (win.currentSection ? win.currentSection.subtitle : qsTr("Establishing a link with Omarchy."))
-                                        color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.98)
+                                        color: theme.softForeground
                                         font.family: win.mono
                                         font.pixelSize: 10
                                         wrapMode: Text.WordWrap
@@ -1064,7 +1064,7 @@ ApplicationWindow {
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: qsTr("READING THE MACHINE STATE")
-                                    color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.85)
+                                    color: theme.faintForeground
                                     font.family: win.mono
                                     font.pixelSize: 8
                                     font.letterSpacing: 1.4
@@ -1088,7 +1088,7 @@ ApplicationWindow {
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: qsTr("NO MATCHING CONTROLS")
-                                    color: theme.muted
+                                    color: theme.softForeground
                                     font.family: win.mono
                                     font.pixelSize: 10
                                     font.letterSpacing: 1.8
@@ -1113,7 +1113,7 @@ ApplicationWindow {
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: qsTr("Omarchy's settings commands did not answer. Check that the CLI is installed.")
-                                    color: theme.muted
+                                    color: theme.softForeground
                                     font.family: win.mono
                                     font.pixelSize: 9
                                     wrapMode: Text.WordWrap
@@ -1153,7 +1153,7 @@ ApplicationWindow {
                     Text {
                         Layout.fillWidth: true
                         text: qsTr("↑↓ MOVE   ·   ←→ ADJUST   ·   ENTER APPLY   ·   TAB SECTOR   ·   / SEARCH   ·   ? HELP")
-                        color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+                        color: theme.softForeground
                         font.family: win.mono
                         font.pixelSize: 8
                         font.letterSpacing: 0.7
@@ -1179,7 +1179,7 @@ ApplicationWindow {
 
                     Text {
                         text: qsTr("REF %1").replace("%1", backend.refreshedAt || "--:--:--")
-                        color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.7)
+                        color: theme.faintForeground
                         font.family: win.mono
                         font.pixelSize: 8
                         font.letterSpacing: 0.8
@@ -1235,7 +1235,7 @@ ApplicationWindow {
                 id: toastLabel
                 Layout.fillWidth: true
                 text: win.toastText
-                color: win.toastError ? theme.red : theme.foreground
+                color: win.toastError ? theme.red : theme.brightForeground
                 font.family: win.mono
                 font.pixelSize: 9
                 elide: Text.ElideRight

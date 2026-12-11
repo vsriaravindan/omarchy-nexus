@@ -27,7 +27,7 @@ Item {
         color: root.selected
             ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.09)
             : root.hovered
-                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.035)
+                ? Qt.rgba(theme.brightForeground.r, theme.brightForeground.g, theme.brightForeground.b, 0.035)
                 : "transparent"
         border.width: root.selected ? 1 : 0
         border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.28)
@@ -52,7 +52,7 @@ Item {
                 text: root.number < 10 ? "0" + root.number : "" + root.number
                 color: root.selected
                     ? theme.accent
-                    : Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.85)
+                    : theme.faintForeground
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 8
                 font.letterSpacing: 1.0
@@ -60,7 +60,7 @@ Item {
 
             Text {
                 text: root.icon
-                color: root.selected ? theme.accent : Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.95)
+                color: root.selected ? theme.accent : theme.softForeground
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 13
                 width: 18
@@ -69,9 +69,9 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: root.title.toUpperCase()
-                color: root.selected ? theme.foreground : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.72)
+                color: root.selected ? theme.brightForeground : theme.softForeground
                 font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: 10
+                font.pixelSize: 11
                 font.letterSpacing: 1.3
                 elide: Text.ElideRight
                 horizontalAlignment: Qt.application.layoutDirection === Qt.RightToLeft
@@ -82,7 +82,7 @@ Item {
                 text: root.count > 0 ? "" + root.count : ""
                 color: root.selected
                     ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.9)
-                    : Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.65)
+                    : theme.faintForeground
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 8
             }

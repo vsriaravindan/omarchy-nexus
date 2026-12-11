@@ -36,7 +36,7 @@ Item {
         anchors.top: parent.top
         anchors.right: parent.right
         text: Math.round(root.pendingValue) + (root.unit === "%" ? "%" : " " + root.unit)
-        color: root.dragging ? theme.accent : theme.foreground
+        color: root.dragging ? theme.accent : theme.brightForeground
         font.family: "JetBrainsMono Nerd Font"
         font.pixelSize: 13
         font.letterSpacing: 0.5
@@ -46,7 +46,7 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         text: qsTr("LEVEL")
-        color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+        color: theme.softForeground
         font.family: "JetBrainsMono Nerd Font"
         font.pixelSize: 8
         font.letterSpacing: 1.5
@@ -93,7 +93,7 @@ Item {
                 / Math.max(1, root.maximumValue - root.minimumValue)
             return ratio * (track.width - width)
         }
-        color: root.dragging ? theme.foreground : root.activeColor
+        color: root.dragging ? theme.brightForeground : root.activeColor
         radius: Math.min(1, theme.radius)
 
         Behavior on color { ColorAnimation { duration: 90 } }

@@ -39,7 +39,7 @@ Rectangle {
         id: label
         anchors.centerIn: parent
         text: root.text.toUpperCase()
-        color: root.danger ? theme.red : (root.hovered ? theme.foreground : theme.accent)
+        color: root.danger ? theme.red : (root.hovered ? theme.brightForeground : theme.accent)
         font.family: "JetBrainsMono Nerd Font"
         font.pixelSize: root.compact ? 9 : 10
         font.letterSpacing: 1.2

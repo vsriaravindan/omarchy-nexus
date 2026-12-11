@@ -18,6 +18,9 @@ class Theme : public QObject {
     Q_PROPERTY(QColor background READ background NOTIFY changed)
     Q_PROPERTY(QColor surface READ surface NOTIFY changed)
     Q_PROPERTY(QColor foreground READ foreground NOTIFY changed)
+    Q_PROPERTY(QColor brightForeground READ brightForeground NOTIFY changed)
+    Q_PROPERTY(QColor softForeground READ softForeground NOTIFY changed)
+    Q_PROPERTY(QColor faintForeground READ faintForeground NOTIFY changed)
     Q_PROPERTY(QColor muted READ muted NOTIFY changed)
     Q_PROPERTY(QColor selection READ selection NOTIFY changed)
     Q_PROPERTY(QColor red READ red NOTIFY changed)
@@ -37,6 +40,17 @@ public:
     QColor background() const { return QColor(m_colors.value("background")); }
     QColor surface() const { return QColor(m_colors.value("lighter_background")); }
     QColor foreground() const { return QColor(m_colors.value("foreground")); }
+    QColor brightForeground() const { return QColor(m_colors.value("light_foreground")); }
+    QColor softForeground() const {
+        QColor color = brightForeground();
+        color.setAlphaF(0.95);
+        return color;
+    }
+    QColor faintForeground() const {
+        QColor color = brightForeground();
+        color.setAlphaF(0.82);
+        return color;
+    }
     QColor muted() const { return QColor(m_colors.value("dark_foreground")); }
     QColor selection() const { return QColor(m_colors.value("selection")); }
     QColor red() const { return QColor(m_colors.value("red")); }

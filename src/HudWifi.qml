@@ -152,7 +152,7 @@ Popup {
                                 ? Qt.rgba(theme.green.r, theme.green.g, theme.green.b, 0.055)
                                 : networkRow.expanded
                                     ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.065)
-                                    : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.022)
+                                    : Qt.rgba(theme.brightForeground.r, theme.brightForeground.g, theme.brightForeground.b, 0.022)
                             border.width: 1
                             border.color: networkRow.expanded
                                 ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45)
@@ -222,7 +222,7 @@ Popup {
                                     Text {
                                         Layout.fillWidth: true
                                         text: networkRow.network.ssid
-                                        color: theme.foreground
+                                        color: theme.brightForeground
                                         font.family: "JetBrainsMono Nerd Font"
                                         font.pixelSize: 11
                                         elide: Text.ElideRight
@@ -237,7 +237,7 @@ Popup {
                                                 : qsTr("OPEN") + "  ·  " + networkRow.network.signal + "%")
                                         color: networkRow.active
                                             ? theme.green
-                                            : Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+                                            : theme.softForeground
                                         font.family: "JetBrainsMono Nerd Font"
                                         font.pixelSize: 8
                                         elide: Text.ElideRight
@@ -286,7 +286,7 @@ Popup {
                                 id: passwordField
                                 Layout.fillWidth: true
                                 echoMode: TextInput.Password
-                                color: theme.foreground
+                                color: theme.brightForeground
                                 font.family: "JetBrainsMono Nerd Font"
                                 font.pixelSize: 11
                                 leftPadding: 10
@@ -312,7 +312,7 @@ Popup {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: qsTr("NETWORK PASSWORD")
                                     visible: passwordField.text.length === 0
-                                    color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.8)
+                                    color: theme.faintForeground
                                     font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 9
                                     font.letterSpacing: 1.0
@@ -344,7 +344,7 @@ Popup {
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: qsTr("NO NETWORKS IN RANGE")
-                        color: theme.muted
+                        color: theme.softForeground
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 10
                         font.letterSpacing: 1.6
@@ -389,7 +389,7 @@ Popup {
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("SECRETS GO STRAIGHT TO NETWORKMANAGER  ·  ESC CLOSE")
-                    color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.8)
+                    color: theme.faintForeground
                     font.family: "JetBrainsMono Nerd Font"
                     font.pixelSize: 8
                     font.letterSpacing: 1.0

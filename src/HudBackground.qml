@@ -9,7 +9,7 @@ Item {
     property color accent: theme.accent
     property color alert: theme.magenta
     property color base: theme.background
-    property color ink: theme.foreground
+    property color ink: theme.brightForeground
 
     Canvas {
         id: canvas

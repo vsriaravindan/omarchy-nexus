@@ -45,7 +45,7 @@ Item {
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             text: root.displayLabel !== "" ? root.displayLabel : qsTr("Choose")
-            color: theme.foreground
+            color: theme.brightForeground
             font.family: "JetBrainsMono Nerd Font"
             font.pixelSize: 11
             elide: Text.ElideRight
@@ -182,7 +182,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: qsTr("%1 OPTIONS").replace("%1", root.options.length)
-                        color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+                        color: theme.softForeground
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 8
                         font.letterSpacing: 1.2
@@ -191,7 +191,7 @@ Item {
 
                     Text {
                         text: qsTr("ESC")
-                        color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+                        color: theme.softForeground
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 8
                         font.letterSpacing: 1.2
@@ -208,7 +208,7 @@ Item {
                     id: filterText
                     Layout.fillWidth: true
                     visible: root.options.length > 8
-                    color: theme.foreground
+                    color: theme.brightForeground
                     font.family: "JetBrainsMono Nerd Font"
                     font.pixelSize: 12
                     leftPadding: 10
@@ -244,7 +244,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: qsTr("FILTER")
                         visible: filterText.text.length === 0
-                        color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.8)
+                        color: theme.faintForeground
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 10
                         font.letterSpacing: 1.2
@@ -288,7 +288,7 @@ Item {
                                 color: index === root.current
                                     ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10)
                                     : (optionMouse.containsMouse
-                                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.035)
+                                        ? Qt.rgba(theme.brightForeground.r, theme.brightForeground.g, theme.brightForeground.b, 0.035)
                                         : "transparent")
                                 border.width: index === root.current ? 1 : 0
                                 border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45)
@@ -301,7 +301,7 @@ Item {
                                     anchors.rightMargin: 10
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: optionRow.optionEntry.label || ""
-                                    color: index === root.current ? theme.accent : theme.foreground
+                                    color: index === root.current ? theme.accent : theme.brightForeground
                                     font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 12
                                     elide: Text.ElideRight
@@ -345,7 +345,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("↑ ↓ SELECT   ·   ENTER APPLY   ·   ESC CLOSE")
-                    color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.85)
+                    color: theme.faintForeground
                     font.family: "JetBrainsMono Nerd Font"
                     font.pixelSize: 8
                     font.letterSpacing: 1.0

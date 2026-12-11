@@ -104,7 +104,7 @@ Popup {
 
                 Text {
                     text: qsTr("ESC TO CANCEL")
-                    color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.85)
+                    color: theme.faintForeground
                     font.family: "JetBrainsMono Nerd Font"
                     font.pixelSize: 8
                     font.letterSpacing: 1.0
@@ -122,7 +122,7 @@ Popup {
             Text {
                 Layout.fillWidth: true
                 text: popup.headline.toUpperCase()
-                color: theme.foreground
+                color: theme.brightForeground
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 17
                 font.letterSpacing: 1.4
@@ -132,7 +132,7 @@ Popup {
             Text {
                 Layout.fillWidth: true
                 text: popup.detail
-                color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.98)
+                color: theme.softForeground
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 10
                 wrapMode: Text.WordWrap
@@ -157,7 +157,7 @@ Popup {
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("← → CHOOSE   ·   ENTER RUN   ·   Y CONFIRM")
-                    color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.8)
+                    color: theme.faintForeground
                     font.family: "JetBrainsMono Nerd Font"
                     font.pixelSize: 8
                     font.letterSpacing: 0.8
@@ -168,16 +168,16 @@ Popup {
                     height: 32
                     radius: Math.min(theme.radius, 2)
                     color: popup.focusButton === 0
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.10)
+                        ? Qt.rgba(theme.brightForeground.r, theme.brightForeground.g, theme.brightForeground.b, 0.10)
                         : "transparent"
                     border.width: 1
                     border.color: popup.focusButton === 0
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.55)
+                        ? Qt.rgba(theme.brightForeground.r, theme.brightForeground.g, theme.brightForeground.b, 0.55)
                         : Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.35)
                     Text {
                         anchors.centerIn: parent
                         text: qsTr("CANCEL")
-                        color: theme.foreground
+                        color: theme.brightForeground
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 9
                         font.letterSpacing: 1.2

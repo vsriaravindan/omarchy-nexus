@@ -42,7 +42,7 @@ Item {
 
             Text {
                 text: root.isSection && root.entry ? qsTr("%n matches", "", root.entry.count || 0) : ""
-                color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+                color: theme.softForeground
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 9
                 anchors.verticalCenter: parent.verticalCenter
@@ -65,9 +65,9 @@ Item {
             Text {
                 id: groupTitle
                 text: root.entry && root.entry.title ? root.entry.title.toUpperCase() : ""
-                color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.95)
+                color: theme.accent
                 font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: 9
+                font.pixelSize: 10
                 font.letterSpacing: 1.8
                 anchors.verticalCenter: parent.verticalCenter
             }

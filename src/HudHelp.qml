@@ -62,7 +62,7 @@ Popup {
                     }
                     Text {
                         text: qsTr("Every control is reachable without the pointer.")
-                        color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.9)
+                        color: theme.softForeground
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 9
                     }
@@ -94,7 +94,7 @@ Popup {
                     Rectangle {
                         anchors.fill: parent
                         color: index % 2 === 0
-                            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.022)
+                            ? Qt.rgba(theme.brightForeground.r, theme.brightForeground.g, theme.brightForeground.b, 0.022)
                             : "transparent"
                         border.width: 0
                     }
@@ -118,7 +118,7 @@ Popup {
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.text
-                        color: theme.foreground
+                        color: theme.brightForeground
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 10
                         elide: Text.ElideRight
@@ -129,7 +129,7 @@ Popup {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("PRESS ? OR ESC TO RETURN")
-                color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.85)
+                color: theme.faintForeground
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 8
                 font.letterSpacing: 1.4

@@ -7,7 +7,7 @@ Canvas {
 
     property color accent: theme.accent
     property color alert: theme.magenta
-    property color ink: theme.foreground
+    property color ink: theme.brightForeground
 
     implicitWidth: 40
     implicitHeight: 40

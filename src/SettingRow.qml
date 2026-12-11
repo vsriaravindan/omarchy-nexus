@@ -118,7 +118,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: root.controlData.label ? root.controlData.label.toUpperCase() : ""
-                    color: root.selected ? theme.foreground : theme.foreground
+                    color: root.selected ? theme.brightForeground : theme.brightForeground
                     font.family: "JetBrainsMono Nerd Font"
                     font.pixelSize: 12
                     font.letterSpacing: 1.1
@@ -132,9 +132,9 @@ Item {
                     Layout.fillWidth: true
                     visible: text !== ""
                     text: root.controlData.description || ""
-                    color: Qt.rgba(theme.muted.r, theme.muted.g, theme.muted.b, 0.95)
+                    color: theme.softForeground
                     font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     wrapMode: Text.WordWrap
                     maximumLineCount: 3
                     elide: Text.ElideRight
@@ -265,7 +265,7 @@ Item {
                             var status = root.controlData.status
                             if (status === "warn")
                                 return Qt.rgba(theme.yellow.r, theme.yellow.g, theme.yellow.b, 0.95)
-                            return theme.foreground
+                            return theme.brightForeground
                         }
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 11
