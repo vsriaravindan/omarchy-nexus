@@ -62,6 +62,7 @@ private:
     void rebuild();
     bool taskFor(const QString &id, const QVariant &value, Task &task) const;
     bool actionFor(const QString &id, Task &task) const;
+    void applyIdleSetting(const QString &id, const QVariant &value);
     void enqueue(const Task &task);
     void runNext();
     void finishActionProcess();

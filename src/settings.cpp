@@ -1,6 +1,7 @@
 #include "settings.h"
 
 #include <QCoreApplication>
+#include <QList>
 #include <QFile>
 #include <QRegularExpression>
 
@@ -486,8 +487,76 @@ QVariantList Settings::build(const QVariantMap &state) {
             batteryStatus = "warn";
     }
 
+    const bool hibernateAvailable = stateBool(state, "hibernateAvailable", false);
+    const int idleScreensaver = qMax(0, stateInt(state, "idleScreensaverSeconds", 150));
+    const int idleLock = qMax(0, stateInt(state, "idleLockSeconds", 300));
+    const QString idleAction = stateString(state, "idleAction", "nothing");
+    const int idleSeconds = qMax(60, stateInt(state, "idleSeconds", 900));
+
+    const auto secondsLabel = [](int seconds) {
+        if (seconds <= 0)
+            return t("Never");
+        const int precision = seconds % 60 == 0 ? 0 : 1;
+        return QString::number(seconds / 60.0, 'f', precision) + " " + t("min");
+    };
+    const auto secondsOptions = [&](QList<int> values, int current) {
+        QVariantList list;
+        for (int seconds : values)
+            list.append(option(seconds, secondsLabel(seconds)));
+        bool found = false;
+        for (const auto &entry : list)
+            if (entry.toMap().value("value").toInt() == current)
+                found = true;
+        if (!found)
+            list.append(option(current, secondsLabel(current)));
+        return list;
+    };
+
+    QVariantList idleActionOptions{
+        option("nothing", t("Nothing")),
+        option("off", t("Turn display off")),
+        option("suspend", t("Suspend")),
+    };
+    if (hibernateAvailable)
+        idleActionOptions.append(option("hibernate", t("Hibernate")));
+    idleActionOptions.append(option("shutdown", t("Shut down")));
+    bool idleActionKnown = false;
+    for (const auto &entry : idleActionOptions)
+        if (entry.toMap().value("value").toString() == idleAction)
+            idleActionKnown = true;
+    if (!idleActionKnown)
+        idleActionOptions.append(option(idleAction, idleAction));
+
+    QString idleActionNote;
+    if (idleAction == "shutdown")
+        idleActionNote = t("Shut down closes every app automatically.");
+    else if (idleAction == "suspend" || idleAction == "hibernate")
+        idleActionNote = t("Runs automatically while the machine is idle.");
+    else if (idleAction == "off")
+        idleActionNote = t("Turns the display off without locking the session.");
+
+    QVariantList idleItems{
+        choiceItem("power.idle.screensaver", t("Screensaver after"),
+                   t("Start the Omarchy screensaver after this much idle time."),
+                   idleScreensaver,
+                   secondsOptions({0, 60, 120, 150, 300, 600, 900, 1800}, idleScreensaver)),
+        choiceItem("power.idle.lock", t("Screen off & lock after"),
+                   t("Lock the session and turn the display off after this much idle time."),
+                   idleLock, secondsOptions({0, 60, 150, 300, 600, 900, 1800, 3600}, idleLock)),
+        choiceItem("power.idle.action", t("Power action after idle"),
+                   t("Run this through the Nexus shell service when the machine stays idle."),
+                   idleAction, idleActionOptions, idleActionNote),
+        choiceItem("power.idle.timeout", t("Power action delay"),
+                   t("How long the machine must stay idle before the power action."),
+                   idleSeconds, secondsOptions({60, 120, 300, 600, 900, 1800, 3600}, idleSeconds)),
+    };
+    if (!hibernateAvailable)
+        idleItems.append(infoItem("power.hibernate", t("Hibernate"),
+                                  t("Hibernation needs a swap device this machine does not have."),
+                                  t("Unavailable"), "warn"));
+
     const auto power = sectionItem(
-        "power", t("Power"), t("Profiles, battery, idle and session actions"),
+        "power", t("Power"), t("Profiles, battery, idle behavior and session actions"),
         QStringLiteral("\uf0e7"),
         QVariantList{
             groupItem(t("Power"),
@@ -507,6 +576,7 @@ QVariantList Settings::build(const QVariantMap &state) {
                                      t("Sleep the machine; the session stays in memory."),
                                      t("Suspend"), true),
                       }),
+            groupItem(t("Idle"), idleItems),
             groupItem(t("Session"),
                       QVariantList{
                           actionItem("power.logout", t("Log out"),

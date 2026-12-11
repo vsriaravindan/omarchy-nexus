@@ -13,6 +13,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonParseError>
+#include <QSaveFile>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QSysInfo>
@@ -80,6 +82,72 @@ QString readFile(const QString &path) {
     if (!file.open(QIODevice::ReadOnly))
         return {};
     return QString::fromUtf8(file.readAll());
+}
+
+bool readJsonObject(const QString &path, QJsonObject &object) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    QJsonParseError error;
+    const auto document = QJsonDocument::fromJson(file.readAll(), &error);
+    if (error.error != QJsonParseError::NoError || !document.isObject())
+        return false;
+    object = document.object();
+    return true;
+}
+
+// Omarchy's shell.json uses two-space indentation. Qt only offers four, so
+// halve the leading indentation rather than reformatting the user's file.
+QByteArray prettyJson2(const QJsonObject &object) {
+    const QStringList lines = QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Indented))
+                                  .split('\n');
+    QStringList result;
+    for (QString line : lines) {
+        int spaces = 0;
+        while (spaces < line.size() && line.at(spaces) == ' ')
+            ++spaces;
+        if (spaces > 0)
+            line = QString(spaces / 2, ' ') + line.mid(spaces);
+        result.append(line);
+    }
+    return result.join('\n').toUtf8();
+}
+
+bool writeJsonObject(const QString &path, const QJsonObject &object,
+                     QFileDevice::Permissions permissions, QString &error) {
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        error = file.errorString();
+        return false;
+    }
+    const QByteArray data = prettyJson2(object);
+    if (file.write(data) != data.size()) {
+        error = translate("Could not write the configuration file.");
+        file.cancelWriting();
+        return false;
+    }
+    if (!file.commit()) {
+        error = file.errorString();
+        return false;
+    }
+    if (permissions != QFileDevice::Permissions())
+        QFile::setPermissions(path, permissions);
+    return true;
+}
+
+QString idleDuration(int seconds) {
+    if (seconds <= 0)
+        return translate("Never");
+    const int precision = seconds % 60 == 0 ? 0 : 1;
+    return QString::number(seconds / 60.0, 'f', precision) + " " + translate("min");
+}
+
+QString shellConfigPath() {
+    return QDir::homePath() + "/.config/omarchy/shell.json";
+}
+
+QString idleConfigPath() {
+    return QDir::homePath() + "/.config/nexus/idle.json";
 }
 
 QString capitalize(QString value) {
@@ -487,6 +555,34 @@ QVariantMap Backend::gather() {
     state.insert("stayAwake",
                  QJsonDocument::fromJson(idle.toUtf8()).object().value("enabled").toBool());
 
+    // Omarchy's shell owns the screensaver and lock timers; Nexus owns the
+    // optional power action. Both live in idempotent JSON files.
+    QJsonObject shellConfig;
+    const bool shellConfigReadable = readJsonObject(shellConfigPath(), shellConfig);
+    const QJsonObject shellIdle = shellConfig.value("idle").toObject();
+    const int screensaverSeconds = shellConfigReadable && shellIdle.contains("screensaver")
+        ? qMax(0, shellIdle.value("screensaver").toInt(150))
+        : 150;
+    const int lockSeconds = shellConfigReadable && shellIdle.contains("lock")
+        ? qMax(0, shellIdle.value("lock").toInt(300))
+        : 300;
+    state.insert("idleScreensaverSeconds", screensaverSeconds);
+    state.insert("idleLockSeconds", lockSeconds);
+
+    QJsonObject nexusIdle;
+    const bool nexusIdleReadable = readJsonObject(idleConfigPath(), nexusIdle);
+    QString idleAction = nexusIdleReadable ? nexusIdle.value("action").toString("nothing")
+                                           : QString("nothing");
+    const int idleSeconds = nexusIdleReadable ? qMax(60, nexusIdle.value("seconds").toInt(900)) : 900;
+    const bool idleEnabled = nexusIdleReadable && nexusIdle.value("enabled").toBool(false)
+        && idleAction != "nothing";
+    if (!idleEnabled)
+        idleAction = "nothing";
+    state.insert("idleAction", idleAction);
+    state.insert("idleSeconds", idleSeconds);
+    state.insert("idleEnabled", idleEnabled);
+    state.insert("hibernateAvailable", run("omarchy-hibernation-available", {}, 1200).ok());
+
     // ---------------------------------------------------------------- system
     const QString omarchyPackage = run("pacman", {"-Q", "omarchy"}, 1200).out;
     const auto packageFields = omarchyPackage.split(' ');
@@ -641,6 +737,11 @@ QVariantMap Backend::gather() {
         state.insert("language", "en");
         state.insert("monitors", "eDP-1 · 1920×1080 · 60 Hz · 1.5×");
         state.insert("gpu", "Intel UHD Graphics 630 / NVIDIA TU117M");
+        state.insert("idleScreensaverSeconds", 150);
+        state.insert("idleLockSeconds", 300);
+        state.insert("idleAction", "suspend");
+        state.insert("idleSeconds", 900);
+        state.insert("hibernateAvailable", false);
     }
 
     return state;
@@ -1006,6 +1107,10 @@ bool Backend::actionFor(const QString &id, Task &task) const {
 }
 
 void Backend::setValue(const QString &id, const QVariant &value) {
+    if (id.startsWith("power.idle.")) {
+        applyIdleSetting(id, value);
+        return;
+    }
     Task task;
     if (!taskFor(id, value, task)) {
         emit toast(translate("That control is not available right now."), true);
@@ -1149,6 +1254,130 @@ void Backend::copySystemInfo() {
     report << "Displays: " + m_state.value("monitors").toString().replace('\n', " | ");
     QGuiApplication::clipboard()->setText(report.join('\n'));
     emit toast(translate("System report copied to the clipboard."), false);
+}
+
+void Backend::applyIdleSetting(const QString &id, const QVariant &value) {
+    const auto failure = [this](const QString &message) { emit toast(message, true); };
+
+    if (id == "power.idle.lock" || id == "power.idle.screensaver") {
+        const int seconds = value.toInt();
+        if (seconds != 0 && (seconds < 60 || seconds > 86400)) {
+            failure(translate("That idle timeout is not valid."));
+            return;
+        }
+
+        QJsonObject shell;
+        if (!readJsonObject(shellConfigPath(), shell)) {
+            failure(translate("Could not read Omarchy's shell.json."));
+            return;
+        }
+        QJsonObject idle = shell.value("idle").toObject();
+        const QString key = id == "power.idle.lock" ? "lock" : "screensaver";
+        idle.insert(key, seconds);
+        shell.insert("idle", idle);
+
+        QString error;
+        const auto permissions = QFileInfo(shellConfigPath()).permissions();
+        if (!writeJsonObject(shellConfigPath(), shell, permissions, error)) {
+            failure(translate("Could not save the idle setting: %1").arg(error));
+            return;
+        }
+
+        m_state.insert(id == "power.idle.lock" ? "idleLockSeconds" : "idleScreensaverSeconds",
+                       seconds);
+        rebuild();
+
+        if (id == "power.idle.lock") {
+            emit toast(seconds == 0 ? translate("Automatic screen off and lock disabled.")
+                                   : translate("Screen off and lock after %1.")
+                                         .arg(idleDuration(seconds)),
+                       false);
+        } else {
+            emit toast(seconds == 0 ? translate("Automatic screensaver disabled.")
+                                   : translate("Screensaver after %1.").arg(idleDuration(seconds)),
+                       false);
+        }
+        return;
+    }
+
+    if (id == "power.idle.action") {
+        const QString action = value.toString();
+        const QStringList allowed{"nothing", "off", "suspend", "hibernate", "shutdown"};
+        if (!allowed.contains(action)) {
+            failure(translate("That idle action is not available."));
+            return;
+        }
+        if (action == "hibernate" && !m_state.value("hibernateAvailable").toBool())
+            return failure(translate("Hibernation is unavailable on this machine."));
+
+        QJsonObject config;
+        readJsonObject(idleConfigPath(), config);
+        const int seconds = qMax(60, m_state.value("idleSeconds", 900).toInt());
+        config.insert("action", action);
+        config.insert("seconds", seconds);
+        config.insert("enabled", action != "nothing");
+
+        QString error;
+        QDir().mkpath(QFileInfo(idleConfigPath()).absolutePath());
+        if (!writeJsonObject(idleConfigPath(), config,
+                             QFileDevice::ReadOwner | QFileDevice::WriteOwner, error)) {
+            failure(translate("Could not save the idle action: %1").arg(error));
+            return;
+        }
+
+        m_state.insert("idleAction", action);
+        m_state.insert("idleEnabled", action != "nothing");
+        m_state.insert("idleSeconds", seconds);
+        rebuild();
+
+        QString label = translate("Nothing");
+        if (action == "off")
+            label = translate("Turn display off");
+        else if (action == "suspend")
+            label = translate("Suspend");
+        else if (action == "hibernate")
+            label = translate("Hibernate");
+        else if (action == "shutdown")
+            label = translate("Shut down");
+
+        emit toast(action == "nothing"
+                       ? translate("Idle power action disabled.")
+                       : translate("Idle power action: %1 after %2.").arg(label, idleDuration(seconds)),
+                   false);
+        return;
+    }
+
+    if (id == "power.idle.timeout") {
+        const int seconds = value.toInt();
+        if (seconds < 60 || seconds > 86400) {
+            failure(translate("That idle delay is not valid."));
+            return;
+        }
+
+        QJsonObject config;
+        readJsonObject(idleConfigPath(), config);
+        QString action = m_state.value("idleAction", "nothing").toString();
+        if (action.isEmpty())
+            action = "nothing";
+        config.insert("action", action);
+        config.insert("seconds", seconds);
+        config.insert("enabled", action != "nothing");
+
+        QString error;
+        QDir().mkpath(QFileInfo(idleConfigPath()).absolutePath());
+        if (!writeJsonObject(idleConfigPath(), config,
+                             QFileDevice::ReadOwner | QFileDevice::WriteOwner, error)) {
+            failure(translate("Could not save the idle delay: %1").arg(error));
+            return;
+        }
+
+        m_state.insert("idleSeconds", seconds);
+        rebuild();
+        emit toast(translate("Idle power action delay set to %1.").arg(idleDuration(seconds)), false);
+        return;
+    }
+
+    failure(translate("That idle setting is not available."));
 }
 
 void Backend::checkForUpdates() {

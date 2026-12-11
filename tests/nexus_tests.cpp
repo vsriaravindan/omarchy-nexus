@@ -85,6 +85,11 @@ QVariantMap baseState()
     state.insert("batteryState", "Charging");
     state.insert("batteryRate", "34.4W");
     state.insert("stayAwake", false);
+    state.insert("idleScreensaverSeconds", 0);
+    state.insert("idleLockSeconds", 0);
+    state.insert("idleAction", "nothing");
+    state.insert("idleSeconds", 900);
+    state.insert("hibernateAvailable", false);
     state.insert("updateAvailable", "9.9.9");
     state.insert("updateUnknown", false);
     state.insert("omarchyVersion", "4.5.0-3");
@@ -179,6 +184,14 @@ private slots:
                  QString("slider"));
         QCOMPARE(findItem(sections, "power.suspend").value("confirm").toBool(), true);
         QCOMPARE(findItem(sections, "power.reboot").value("danger").toBool(), true);
+
+        const auto idleLock = findItem(sections, "power.idle.lock");
+        QCOMPARE(idleLock.value("type").toString(), QString("choice"));
+        QCOMPARE(idleLock.value("value").toInt(), 0);
+        QCOMPARE(findItem(sections, "power.idle.action").value("value").toString(),
+                 QString("nothing"));
+        QCOMPARE(findItem(sections, "power.idle.timeout").value("value").toInt(), 900);
+        QVERIFY(!findItem(sections, "power.hibernate").isEmpty());
     }
 
     void reflectsMachineState()
@@ -204,6 +217,26 @@ private slots:
 
         const auto textSize = findItem(sections, "text.size");
         QCOMPARE(textSize.value("value").toInt(), 12);
+
+        auto idleState = baseState();
+        idleState.insert("idleScreensaverSeconds", 150);
+        idleState.insert("idleLockSeconds", 300);
+        idleState.insert("idleAction", "suspend");
+        idleState.insert("idleSeconds", 900);
+        idleState.insert("hibernateAvailable", true);
+        const auto idleSections = Settings::build(idleState);
+        QCOMPARE(findItem(idleSections, "power.idle.lock").value("value").toInt(), 300);
+        QCOMPARE(findItem(idleSections, "power.idle.action").value("value").toString(),
+                 QString("suspend"));
+        QCOMPARE(findItem(idleSections, "power.idle.timeout").value("value").toInt(), 900);
+        QVERIFY(findItem(idleSections, "power.hibernate").isEmpty());
+
+        bool hibernateOffered = false;
+        for (const auto &option : findItem(idleSections, "power.idle.action")
+                                      .value("options").toList())
+            if (option.toMap().value("value").toString() == "hibernate")
+                hibernateOffered = true;
+        QVERIFY(hibernateOffered);
     }
 
     void missingOptionalStateStillBuilds()

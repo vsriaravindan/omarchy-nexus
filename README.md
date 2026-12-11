@@ -20,15 +20,35 @@ processes, QML owns layout and interaction.
 | **Input** | Current layout, next layout, keyboard setup, input methods, input config, keybindings |
 | **Network** | Wi-Fi radio, active network, in-app network scan and join, DNS provider, Bluetooth power, connected devices |
 | **Sound** | Output volume, mute, output device, microphone mute, input device |
-| **Power** | Power profile, battery, stay-awake, screensaver, suspend, log out, reboot, shut down |
+| **Power** | Power profile, battery, stay-awake, idle screensaver/screen-off timers, optional idle display-off/suspend/shutdown, manual screensaver/suspend and session actions |
 | **System** | Update state, updater, package channel, browser, terminal, editor, agent, language, time zone |
 | **Security** | Lock now, enrolled fingerprints, privilege prompt, lock-screen auth, firewall, disk encryption |
 | **About** | Machine, CPU, GPU, memory, storage, kernel, Omarchy version, session, theme, and a copyable system report |
 
 ![Joining a wireless network without leaving Nexus](assets/wifi.png)
 
+![Idle timers and the optional idle power action](assets/idle.png)
+
 Everything is live: the window re-reads the machine after an action and when it
 regains focus, and the header shows battery, Wi-Fi, volume, update and time.
+
+## Idle and power actions
+
+- **Screensaver after** and **Screen off & lock after** drive Omarchy's own idle
+  service (`idle.screensaver` and `idle.lock` in `shell.json`). Both also accept
+  **Never**, so either can be turned off independently.
+- **Power action after idle** is a separate Nexus shell service. It can turn the
+  display off, suspend, shut down, or do nothing, after its own delay. Hibernate
+  appears only when Omarchy's `omarchy-hibernation-available` check passes; this
+  laptop uses zram only, so the app says hibernate is unavailable.
+- The idle service respects **Stay awake** and applications' idle inhibitors.
+  Shut down asks for confirmation when selected, then runs automatically after
+  the delay.
+- Automation is **off by default**. Nexus never enables an idle action by
+  itself.
+- Two user files hold the state: `~/.config/omarchy/shell.json` for Omarchy's
+  native `idle.lock` / `idle.screensaver`, and `~/.config/nexus/idle.json` for
+  the Nexus power action (`action`, `seconds`, `enabled`).
 
 ## Keyboard
 
@@ -75,7 +95,9 @@ bin/install-panel
 
 That validates the plugin, enables it, and moves it before `omarchy.power`,
 so a cyan gear sits next to the power controls. Left-click opens (or raises)
-Nexus; right-click opens the Omarchy menu. Running it twice is harmless.
+Nexus; right-click opens the Omarchy menu. It also installs the idle power
+service and creates `~/.config/nexus/idle.json`; if a newly added service needs
+mounting, it restarts the shell once. Running it twice is harmless.
 
 The widget is for Omarchy's Quickshell bar. The app itself also runs on older
 Omarchy releases; only the panel entry is version-specific.
@@ -90,9 +112,10 @@ omarchy plugin disable sri.nexus     # removes it from the bar
 
 ## Notes
 
-- Nexus never edits Omarchy's files directly. Every control runs a documented
-  Omarchy CLI command or a standard Linux tool (`hyprctl`, `pw-dump`, `wpctl`,
-  `nmcli`, `bluetoothctl`, `brightnessctl`, `timedatectl`).
+- Nexus writes only the two user config files described above. Every other
+  control runs a documented Omarchy CLI command or a standard Linux tool
+  (`hyprctl`, `pw-dump`, `wpctl`, `nmcli`, `bluetoothctl`, `brightnessctl`,
+  `timedatectl`).
 - Changing DNS or the language can require authentication; Omarchy's polkit
   agent puts the prompt on screen. Switching the package channel opens a
   floating terminal because it needs `sudo`.

@@ -29,6 +29,7 @@ ApplicationWindow {
     property string searchText: ""
     property string openChoiceId: ""
     property string pendingConfirmId: ""
+    property var pendingConfirmValue: null
     property bool toastVisible: false
     property string toastText: ""
     property bool toastError: false
@@ -217,6 +218,42 @@ ApplicationWindow {
     }
 
     function setItemValue(control, value) {
+        var needsConfirm = control.confirm === true
+        if (control.id === "power.idle.action")
+            needsConfirm = value === "suspend" || value === "hibernate" || value === "shutdown"
+
+        if (needsConfirm) {
+            win.pendingConfirmId = control.id
+            win.pendingConfirmValue = value
+            win.openChoiceId = ""
+            var prompt = control
+            if (control.id === "power.idle.action") {
+                var labels = {
+                    suspend: qsTr("Suspend after idle"),
+                    hibernate: qsTr("Hibernate after idle"),
+                    shutdown: qsTr("Shut down after idle")
+                }
+                prompt = {
+                    label: labels[value] || control.label,
+                    description: qsTr("The Nexus idle service runs this automatically once the machine has been idle for the configured delay."),
+                    note: value === "shutdown"
+                        ? qsTr("Every app closes automatically; this cannot be undone.")
+                        : qsTr("This runs automatically without another prompt."),
+                    danger: value === "shutdown"
+                }
+            } else if (control.id === "system.channel") {
+                prompt = {
+                    label: qsTr("Switch channel to %1").replace("%1", String(value).toUpperCase()),
+                    description: control.description,
+                    note: control.note,
+                    danger: false
+                }
+            }
+            confirmPopup.ask(prompt)
+            keyRoot.forceActiveFocus()
+            return
+        }
+
         backend.setValue(control.id, value)
         openChoiceId = ""
         keyRoot.forceActiveFocus()
@@ -316,6 +353,13 @@ ApplicationWindow {
         } else if (startOverlay === "search") {
             searchField.text = "volume"
             focusSearch()
+        } else if (startOverlay === "idle") {
+            selectSection(5)
+            Qt.callLater(function() {
+                win.selectById("power.idle.timeout")
+                if (list)
+                    list.positionViewAtIndex(win.selectedRow, ListView.Center)
+            })
         }
     }
 
@@ -1213,13 +1257,17 @@ ApplicationWindow {
         id: confirmPopup
         onClosed: {
             win.pendingConfirmId = ""
+            win.pendingConfirmValue = null
             keyRoot.forceActiveFocus()
         }
         onConfirmed: {
-            if (win.pendingConfirmId !== "") {
+            if (win.pendingConfirmValue !== null) {
+                backend.setValue(win.pendingConfirmId, win.pendingConfirmValue)
+            } else if (win.pendingConfirmId !== "") {
                 backend.activate(win.pendingConfirmId)
-                win.pendingConfirmId = ""
             }
+            win.pendingConfirmId = ""
+            win.pendingConfirmValue = null
             keyRoot.forceActiveFocus()
         }
     }

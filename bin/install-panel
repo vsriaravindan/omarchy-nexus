@@ -1,19 +1,37 @@
 #!/bin/sh
-# Install the Nexus launcher into the Omarchy bar's right-hand group.
+# Install the Nexus launcher and idle service into the Omarchy shell, and put
+# the launcher in the bar's right-hand group.
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 DEST="$HOME/.config/omarchy/plugins/sri.nexus"
+IDLE_CONFIG="$HOME/.config/nexus/idle.json"
 
-mkdir -p "$HOME/.config/omarchy/plugins"
+mkdir -p "$HOME/.config/omarchy/plugins" "$HOME/.config/nexus"
+if [ ! -f "$IDLE_CONFIG" ]; then
+    printf '%s\n' '{"action":"nothing","seconds":900,"enabled":false}' >"$IDLE_CONFIG"
+fi
+
 rm -rf "$DEST"
 cp -R "$ROOT/plugin/sri.nexus" "$DEST"
 
 omarchy plugin validate "$DEST"
-# A freshly copied widget starts disabled; enable it first so the bar command
-# accepts it, then move it to the right-hand group.
 omarchy plugin enable sri.nexus || true
 omarchy bar move sri.nexus --before omarchy.power || \
     omarchy bar put sri.nexus --before omarchy.power
 
-echo "Installed the Nexus bar launcher in $DEST"
+# A newly introduced service entry point needs the shell to mount it. A plugin
+# hot reload usually covers this; restart once if the status IPC is absent.
+omarchy-shell -q shell rescanPlugins 2>/dev/null || true
+sleep 1
+if ! omarchy-shell sri.nexus.idle status >/dev/null 2>&1; then
+    omarchy-restart-shell >/dev/null 2>&1 || true
+    sleep 2
+fi
+
+if omarchy-shell sri.nexus.idle status >/dev/null 2>&1; then
+    echo "Installed the Nexus bar launcher and idle service in $DEST"
+else
+    echo "Installed the Nexus bar launcher in $DEST"
+    echo "Warning: the idle service is not answering yet; it will load on the next shell start." >&2
+fi
