@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QObject>
+#include <QFutureWatcher>
+#include <QJsonObject>
 #include <QList>
 #include <QProcess>
 #include <QTimer>
@@ -17,6 +19,9 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList wifiNetworks READ wifiNetworks NOTIFY wifiNetworksChanged)
     Q_PROPERTY(bool scanningWifi READ scanningWifi NOTIFY scanningWifiChanged)
     Q_PROPERTY(bool wifiBusy READ wifiBusy NOTIFY wifiBusyChanged)
+    Q_PROPERTY(QVariantList shortcuts READ shortcuts NOTIFY shortcutsChanged)
+    Q_PROPERTY(bool shortcutsLoading READ shortcutsLoading NOTIFY shortcutsLoadingChanged)
+    Q_PROPERTY(QString shortcutsError READ shortcutsError NOTIFY shortcutsChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -29,6 +34,9 @@ public:
     QVariantList wifiNetworks() const { return m_wifiNetworks; }
     bool scanningWifi() const { return m_scanningWifi; }
     bool wifiBusy() const { return m_wifiBusy; }
+    QVariantList shortcuts() const { return m_shortcuts; }
+    bool shortcutsLoading() const { return m_shortcutsLoading; }
+    QString shortcutsError() const { return m_shortcutsError; }
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void checkForUpdates();
@@ -37,6 +45,11 @@ public:
     Q_INVOKABLE void scanWifi();
     Q_INVOKABLE void connectWifi(const QString &ssid, const QString &password);
     Q_INVOKABLE void copySystemInfo();
+    Q_INVOKABLE void refreshShortcuts();
+    Q_INVOKABLE QString reassignShortcut(const QString &id, const QString &keys);
+    Q_INVOKABLE QString resetShortcut(const QString &id);
+    Q_INVOKABLE QString addShortcut(const QString &keys, const QString &name, const QString &command);
+    Q_INVOKABLE void resetAllShortcuts();
 
 signals:
     void sectionsChanged();
@@ -47,6 +60,9 @@ signals:
     void scanningWifiChanged();
     void wifiBusyChanged();
     void wifiConnectFinished(bool ok, const QString &message);
+    void shortcutsChanged();
+    void shortcutsLoadingChanged();
+    void shortcutsRequested(bool add);
 
 private:
     struct Task {
@@ -63,6 +79,9 @@ private:
     bool taskFor(const QString &id, const QVariant &value, Task &task) const;
     bool actionFor(const QString &id, Task &task) const;
     void applyIdleSetting(const QString &id, const QVariant &value);
+    static QVariantMap loadShortcutsData();
+    QVariantMap shortcutById(const QString &id) const;
+    bool applyShortcutMetadata(const QJsonObject &metadata, const QString &success, QString &error);
     void enqueue(const Task &task);
     void runNext();
     void finishActionProcess();
@@ -111,4 +130,10 @@ private:
     QProcess m_wifiConnectProcess;
     QTimer m_wifiScanTimeout;
     QTimer m_wifiConnectTimeout;
+
+    QVariantList m_shortcuts;
+    bool m_shortcutsLoading = false;
+    QString m_shortcutsError;
+    QFutureWatcher<QVariantMap> *m_shortcutWatcher = nullptr;
+    bool m_shortcutRefreshQueued = false;
 };

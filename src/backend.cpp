@@ -1,6 +1,7 @@
 #include "backend.h"
 
 #include "settings.h"
+#include "shortcuts.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -10,6 +11,7 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QGuiApplication>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -17,6 +19,8 @@
 #include <QSaveFile>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QTemporaryFile>
+#include <QUuid>
 #include <QSysInfo>
 #include <QTime>
 #include <QtConcurrent/QtConcurrent>
@@ -148,6 +152,244 @@ QString shellConfigPath() {
 
 QString idleConfigPath() {
     return QDir::homePath() + "/.config/nexus/idle.json";
+}
+
+QString shortcutBindingsPath() {
+    const QByteArray override = qgetenv("NEXUS_BINDINGS_FILE");
+    if (!override.isEmpty())
+        return QString::fromLocal8Bit(override);
+    return QDir::homePath() + "/.config/hypr/bindings.lua";
+}
+
+QString shortcutMetadataPath() {
+    const QByteArray override = qgetenv("NEXUS_KEYBINDINGS_FILE");
+    if (!override.isEmpty())
+        return QString::fromLocal8Bit(override);
+    return QDir::homePath() + "/.config/nexus/keybindings.json";
+}
+
+QString shortcutBackupPath() {
+    return shortcutBindingsPath() + ".bak.nexus";
+}
+
+bool writeTextFile(const QString &path, const QString &text,
+                   QFileDevice::Permissions permissions, QString &error) {
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        error = file.errorString();
+        return false;
+    }
+    const QByteArray data = text.toUtf8();
+    if (file.write(data) != data.size()) {
+        error = translate("Could not write the configuration file.");
+        file.cancelWriting();
+        return false;
+    }
+    if (!file.commit()) {
+        error = file.errorString();
+        return false;
+    }
+    if (permissions != QFileDevice::Permissions())
+        QFile::setPermissions(path, permissions);
+    return true;
+}
+
+struct ScannedBinding {
+    int modmask = 0;
+    QString keys;
+    QString key;
+    QString description;
+    QString kind;
+    QString action;
+    QJsonObject options;
+    bool advanced = false;
+};
+
+QList<ScannedBinding> scanShortcuts(QString &error) {
+    QFile script(":/keybindings-scan.lua");
+    if (!script.open(QIODevice::ReadOnly)) {
+        error = translate("Nexus could not read its shortcut scanner.");
+        return {};
+    }
+
+    QTemporaryFile file(QDir::tempPath() + "/nexus-scan-XXXXXX.lua");
+    file.setAutoRemove(true);
+    if (!file.open()) {
+        error = translate("Nexus could not create its shortcut scanner.");
+        return {};
+    }
+    file.write(script.readAll());
+    file.flush();
+
+    const Result result = run("lua", {"-E", file.fileName()}, 15000);
+    if (!result.err.isEmpty())
+        error = result.err;
+    if (result.out.isEmpty()) {
+        if (error.isEmpty())
+            error = translate("Nexus could not read Omarchy's shortcuts.");
+        return {};
+    }
+
+    QList<ScannedBinding> bindings;
+    const QStringList lines = result.out.split('\n');
+    for (const QString &rawLine : lines) {
+        const QString line = rawLine.trimmed();
+        if (line.isEmpty())
+            continue;
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(line.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+            if (error.isEmpty())
+                error = translate("Nexus received unreadable shortcut data.");
+            continue;
+        }
+        const QJsonObject object = document.object();
+        ScannedBinding binding;
+        binding.modmask = object.value("modmask").toInt();
+        binding.keys = object.value("keys").toString();
+        binding.key = object.value("key").toString();
+        binding.description = object.value("description").toString();
+        binding.kind = object.value("kind").toString();
+        binding.action = object.value("action").toString();
+        binding.advanced = object.value("advanced").toBool(false);
+        const QStringList flags{"locked", "repeating", "mouse", "release", "transparent",
+                                "ignore_mods", "non_consuming"};
+        for (const QString &flag : flags)
+            if (object.value(flag).toBool(false))
+                binding.options.insert(flag, true);
+        bindings.append(binding);
+    }
+    if (bindings.isEmpty() && error.isEmpty())
+        error = translate("Nexus could not read Omarchy's shortcuts.");
+    return bindings;
+}
+
+QJsonObject readShortcutMetadata(QString &error) {
+    QJsonObject metadata;
+    if (QFileInfo::exists(shortcutMetadataPath())) {
+        if (!readJsonObject(shortcutMetadataPath(), metadata)) {
+            error = translate("Could not read ~/.config/nexus/keybindings.json.");
+            return {};
+        }
+    }
+    if (!metadata.value("overrides").isArray())
+        metadata.insert("overrides", QJsonArray());
+    if (!metadata.value("custom").isArray())
+        metadata.insert("custom", QJsonArray());
+    if (!metadata.contains("version"))
+        metadata.insert("version", 1);
+    return metadata;
+}
+
+void sortShortcutRows(QVariantList &rows) {
+    std::sort(rows.begin(), rows.end(), [](const QVariant &left, const QVariant &right) {
+        const QVariantMap a = left.toMap();
+        const QVariantMap b = right.toMap();
+        const int rankA = Shortcuts::categoryRank(a.value("category").toString());
+        const int rankB = Shortcuts::categoryRank(b.value("category").toString());
+        if (rankA != rankB)
+            return rankA < rankB;
+        const int description = QString::compare(a.value("description").toString(),
+                                                 b.value("description").toString(),
+                                                 Qt::CaseInsensitive);
+        if (description != 0)
+            return description < 0;
+        return QString::compare(a.value("displayKeys").toString(),
+                                b.value("displayKeys").toString(),
+                                Qt::CaseInsensitive) < 0;
+    });
+}
+
+QVariantList demoShortcuts() {
+    QVariantList rows;
+    auto add = [&](const QString &id, const QString &keys, const QString &description,
+                   const QString &kind, const QString &action, const QString &category,
+                   bool custom, bool overridden, const QJsonObject &options) {
+        QVariantMap row;
+        row.insert("id", id);
+        row.insert("keys", keys);
+        row.insert("displayKeys", Shortcuts::displayChord(keys));
+        row.insert("description", description);
+        row.insert("category", category);
+        row.insert("kind", kind);
+        row.insert("action", action);
+        row.insert("options", options);
+        row.insert("sourceKeys", keys);
+        row.insert("sourceDescription", description);
+        row.insert("custom", custom);
+        row.insert("overridden", overridden);
+        row.insert("shared", false);
+        row.insert("editable", true);
+        row.insert("advanced", false);
+        row.insert("borrowFile", QString());
+        row.insert("overrideId", overridden ? QString("demo-override") : QString());
+        row.insert("customId", custom ? QString("demo-custom") : QString());
+        rows.append(row);
+    };
+
+    const QJsonObject noOptions;
+    QJsonObject repeatOptions;
+    repeatOptions.insert("locked", true);
+    repeatOptions.insert("repeating", true);
+
+    add("base-demo-terminal", "SUPER + RETURN", "Terminal", "exec",
+        "omarchy-launch-terminal", "Apps & menus", false, false, noOptions);
+    add("base-demo-browser", "SUPER + SHIFT + RETURN", "Browser", "exec",
+        "uwsm-app -- chromium", "Apps & menus", false, false, noOptions);
+    add("base-demo-files", "SUPER + SHIFT + F", "File manager", "exec",
+        "uwsm-app -- nautilus", "Apps & menus", false, false, noOptions);
+    add("base-demo-keybindings", "SUPER + K", "Keybindings", "exec",
+        "omarchy-menu-keybindings", "Apps & menus", false, false, noOptions);
+    add("base-demo-theme", "SUPER + CTRL + T", "Theme menu", "lua",
+        "hl.dsp.global(\"omarchy:menu.theme\")", "Apps & menus", false, false, noOptions);
+    add("base-demo-emojis", "SUPER + CTRL + E", "Emojis", "lua",
+        "hl.dsp.global(\"omarchy:panel.omarchy.emojis\")", "Apps & menus", false, false, noOptions);
+
+    add("base-demo-close", "SUPER + W", "Close window", "lua",
+        "hl.dsp.window.close()", "Windows", false, false, noOptions);
+    add("base-demo-fullscreen", "SUPER + F", "Full screen", "lua",
+        "hl.dsp.window.fullscreen({ mode = \"fullscreen\" })", "Windows", false, false, noOptions);
+    add("base-demo-float", "SUPER + T", "Toggle window floating/tiling", "lua",
+        "hl.dsp.window.float({ action = \"toggle\" })", "Windows", false, false, noOptions);
+    add("base-demo-focus", "SUPER + LEFT", "Focus on left window", "lua",
+        "hl.dsp.focus({ direction = \"l\" })", "Windows", false, false, noOptions);
+    add("base-demo-resize", "SUPER + code:20", "Expand window left", "lua",
+        "hl.dsp.window.resize({ x = -100, y = 0, relative = true })", "Windows", false, false, noOptions);
+
+    add("base-demo-ws1", "SUPER + code:10", "Switch to workspace 1", "lua",
+        "o.workspaces.focus(1)", "Workspaces", false, false, noOptions);
+    add("base-demo-move1", "SUPER + SHIFT + code:10", "Move window to workspace 1", "lua",
+        "o.workspaces.move_window(1)", "Workspaces", false, false, noOptions);
+    add("base-demo-nextws", "SUPER + TAB", "Next workspace", "lua",
+        "hl.dsp.focus({ workspace = \"m+1\" })", "Workspaces", false, false, noOptions);
+    add("base-demo-scratch", "SUPER + S", "Toggle scratchpad", "lua",
+        "hl.dsp.workspace.toggle_special(\"scratchpad\")", "Workspaces", false, false, noOptions);
+
+    add("base-demo-volume", "XF86AudioRaiseVolume", "Volume up", "lua",
+        "hl.dsp.global(\"omarchy:audio.raise\")", "Media & input", false, false, repeatOptions);
+    add("base-demo-mute", "XF86AudioMute", "Mute", "lua",
+        "hl.dsp.global(\"omarchy:audio.mute-toggle\")", "Media & input", false, false, noOptions);
+    add("base-demo-brightness", "XF86MonBrightnessUp", "Brightness up", "lua",
+        "hl.dsp.global(\"omarchy:brightness.raise\")", "Media & input", false, false, repeatOptions);
+    add("base-demo-input", "SUPER + I", "Switch input language", "exec",
+        "omarchy-input-method cycle", "Media & input", false, false, noOptions);
+
+    add("base-demo-lock", "SUPER + CTRL + L", "Lock system", "exec",
+        "omarchy-system-lock", "System", false, false, noOptions);
+    add("base-demo-shot", "PRINT", "Screenshot", "exec",
+        "omarchy-capture-screenshot", "System", false, false, noOptions);
+    add("base-demo-power", "SUPER + ESCAPE", "System menu", "lua",
+        "hl.dsp.global(\"omarchy:menu.system\")", "System", false, false, noOptions);
+    add("base-demo-notify", "SUPER + SHIFT + ALT + COMMA", "Open notification history", "lua",
+        "hl.dsp.global(\"omarchy:ipc.notifications.showHistory\")", "System", false, false, noOptions);
+
+    add("base-demo-theme-override", "SUPER + CTRL + Y", "Theme menu", "lua",
+        "hl.dsp.global(\"omarchy:menu.theme\")", "Apps & menus", false, true, noOptions);
+    add("demo-custom", "SUPER + SHIFT + N", "Launch notes", "exec",
+        "gtk-launch org.gnome.Notes", "Custom", true, false, noOptions);
+
+    sortShortcutRows(rows);
+    return rows;
 }
 
 QString capitalize(QString value) {
@@ -805,6 +1047,498 @@ void Backend::refresh() {
     watcher->setFuture(QtConcurrent::run(&Backend::gather));
 }
 
+QVariantMap Backend::loadShortcutsData() {
+    QVariantMap result;
+    if (qEnvironmentVariableIsSet("NEXUS_DEMO")) {
+        result.insert("shortcuts", demoShortcuts());
+        result.insert("error", QString());
+        return result;
+    }
+
+    QString error;
+    const QJsonObject metadata = readShortcutMetadata(error);
+    if (!error.isEmpty()) {
+        result.insert("shortcuts", QVariantList());
+        result.insert("error", error);
+        return result;
+    }
+
+    QString scanError;
+    const QList<ScannedBinding> scanned = scanShortcuts(scanError);
+    if (!scanError.isEmpty())
+        error = scanError;
+    if (scanned.isEmpty()) {
+        result.insert("shortcuts", QVariantList());
+        result.insert("error", error);
+        return result;
+    }
+
+    const QJsonArray overrides = metadata.value("overrides").toArray();
+    const QJsonArray customs = metadata.value("custom").toArray();
+    const auto findManaged = [](const QJsonArray &array, const QString &keys,
+                                const QString &description) {
+        for (const auto &value : array) {
+            const QJsonObject item = value.toObject();
+            if (item.value("description").toString() != description)
+                continue;
+            if (Shortcuts::canonicalChord(item.value("keys").toString())
+                == Shortcuts::canonicalChord(keys))
+                return item;
+        }
+        return QJsonObject();
+    };
+
+    QVariantList rows;
+    QHash<QString, int> chordCounts;
+    for (const ScannedBinding &binding : scanned) {
+        const QString description = binding.description.trimmed();
+        const QString keys = binding.keys.trimmed();
+        const QString key = binding.key.trimmed();
+        if (description.isEmpty() || keys.isEmpty() || key.isEmpty())
+            continue;
+        if (key.compare("code:201", Qt::CaseInsensitive) == 0)
+            continue;
+        if (key.startsWith("mouse", Qt::CaseInsensitive)
+            || key.startsWith("switch", Qt::CaseInsensitive)
+            || keys.contains("mouse:", Qt::CaseInsensitive)
+            || keys.contains("switch:", Qt::CaseInsensitive)
+            || binding.options.value("mouse").toBool(false))
+            continue;
+
+        const QJsonObject custom = findManaged(customs, binding.keys, description);
+        const QJsonObject override = findManaged(overrides, binding.keys, description);
+
+        QString kind = binding.kind;
+        QString action = binding.action;
+        QString borrowFile;
+        QString sourceKeys = binding.keys;
+        QString sourceDescription = description;
+        QString overrideId;
+        QString customId;
+        bool isCustom = false;
+        bool isOverridden = false;
+
+        if (!custom.isEmpty()) {
+            isCustom = true;
+            customId = custom.value("id").toString();
+            kind = "exec";
+            action = custom.value("command").toString();
+        } else if (!override.isEmpty()) {
+            isOverridden = true;
+            overrideId = override.value("id").toString();
+            kind = override.value("kind").toString();
+            action = override.value("action").toString();
+            borrowFile = override.value("borrowFile").toString();
+            sourceKeys = override.value("sourceKeys").toString();
+            sourceDescription = override.value("sourceDescription").toString();
+            if (sourceKeys.isEmpty())
+                sourceKeys = binding.keys;
+            if (sourceDescription.isEmpty())
+                sourceDescription = description;
+            if (kind.isEmpty()) {
+                kind = binding.kind;
+                action = binding.action;
+            }
+        } else if (kind.isEmpty()) {
+            const QString file = Shortcuts::borrowFileFor(description);
+            if (!file.isEmpty()) {
+                kind = "borrow";
+                action = description;
+                borrowFile = file;
+            }
+        }
+
+        if (kind == "borrow") {
+            if (borrowFile.isEmpty())
+                borrowFile = Shortcuts::borrowFileFor(description);
+            if (action.isEmpty())
+                action = description;
+        }
+
+        const bool hold = binding.options.value("release").toBool(false)
+            || binding.options.value("transparent").toBool(false);
+        bool editable = !hold && ((kind == "exec" && !action.isEmpty())
+                                  || (kind == "lua" && !action.isEmpty())
+                                  || (kind == "borrow" && !borrowFile.isEmpty()));
+        if (isCustom && action.isEmpty())
+            editable = false;
+
+        QVariantMap row;
+        const QString id = !customId.isEmpty() ? customId
+            : !overrideId.isEmpty() ? overrideId
+            : Shortcuts::baseId(binding.keys, description);
+        row.insert("id", id);
+        row.insert("keys", binding.keys);
+        row.insert("displayKeys", Shortcuts::displayChord(binding.keys));
+        row.insert("description", description);
+        row.insert("category", isCustom ? QString("Custom")
+                                        : Shortcuts::categoryFor(description, false));
+        row.insert("kind", kind);
+        row.insert("action", action);
+        row.insert("options", binding.options);
+        row.insert("sourceKeys", sourceKeys);
+        row.insert("sourceDescription", sourceDescription);
+        row.insert("custom", isCustom);
+        row.insert("overridden", isOverridden);
+        row.insert("shared", false);
+        row.insert("editable", editable);
+        row.insert("advanced", kind.isEmpty() || hold);
+        row.insert("borrowFile", borrowFile);
+        row.insert("overrideId", overrideId);
+        row.insert("customId", customId);
+        rows.append(row);
+        chordCounts[Shortcuts::canonicalChord(binding.keys)] += 1;
+    }
+
+    for (auto &value : rows) {
+        QVariantMap row = value.toMap();
+        if (chordCounts.value(Shortcuts::canonicalChord(row.value("keys").toString())) > 1)
+            row.insert("shared", true);
+        value = row;
+    }
+
+    sortShortcutRows(rows);
+    result.insert("shortcuts", rows);
+    result.insert("error", error);
+    return result;
+}
+
+void Backend::refreshShortcuts() {
+    if (qEnvironmentVariableIsSet("NEXUS_DEMO")) {
+        m_shortcuts = demoShortcuts();
+        m_shortcutsError.clear();
+        m_shortcutsLoading = false;
+        emit shortcutsChanged();
+        emit shortcutsLoadingChanged();
+        return;
+    }
+    if (m_shortcutWatcher) {
+        m_shortcutRefreshQueued = true;
+        return;
+    }
+
+    m_shortcutsLoading = true;
+    m_shortcutsError.clear();
+    emit shortcutsLoadingChanged();
+    auto *watcher = new QFutureWatcher<QVariantMap>(this);
+    m_shortcutWatcher = watcher;
+    connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher] {
+        const QVariantMap data = watcher->result();
+        m_shortcuts = data.value("shortcuts").toList();
+        m_shortcutsError = data.value("error").toString();
+        m_shortcutsLoading = false;
+        m_shortcutWatcher = nullptr;
+        emit shortcutsChanged();
+        emit shortcutsLoadingChanged();
+        watcher->deleteLater();
+        if (m_shortcutRefreshQueued) {
+            m_shortcutRefreshQueued = false;
+            refreshShortcuts();
+        }
+    });
+    watcher->setFuture(QtConcurrent::run(&Backend::loadShortcutsData));
+}
+
+QVariantMap Backend::shortcutById(const QString &id) const {
+    for (const auto &value : m_shortcuts) {
+        const QVariantMap row = value.toMap();
+        if (row.value("id").toString() == id)
+            return row;
+    }
+    return {};
+}
+
+bool Backend::applyShortcutMetadata(const QJsonObject &metadata, const QString &success,
+                                    QString &error) {
+    const QString bindingsPath = shortcutBindingsPath();
+    const QString metadataPath = shortcutMetadataPath();
+    if (!QFileInfo::exists(bindingsPath)) {
+        error = translate("Could not find ~/.config/hypr/bindings.lua.");
+        return false;
+    }
+
+    const QString oldBindings = readFile(bindingsPath);
+    const QFileDevice::Permissions bindingsPermissions = QFileInfo(bindingsPath).permissions();
+    const bool metadataExists = QFileInfo::exists(metadataPath);
+    const QString oldMetadata = metadataExists ? readFile(metadataPath) : QString();
+
+    const QString block = Shortcuts::managedBlock(metadata);
+    QString mergeError;
+    const QString nextBindings = Shortcuts::withManagedBlock(oldBindings, block, mergeError);
+    if (!mergeError.isEmpty()) {
+        error = mergeError;
+        return false;
+    }
+
+    const QString backup = shortcutBackupPath();
+    if (!QFileInfo::exists(backup) && !QFile::copy(bindingsPath, backup)) {
+        error = translate("Could not back up bindings.lua.");
+        return false;
+    }
+    QDir().mkpath(QFileInfo(metadataPath).absolutePath());
+
+    const QFileDevice::Permissions metadataPermissions =
+        QFileDevice::ReadOwner | QFileDevice::WriteOwner;
+    if (!writeJsonObject(metadataPath, metadata, metadataPermissions, error))
+        return false;
+
+    if (!writeTextFile(bindingsPath, nextBindings, bindingsPermissions, error)) {
+        QString ignored;
+        if (metadataExists)
+            writeTextFile(metadataPath, oldMetadata, metadataPermissions, ignored);
+        else
+            QFile::remove(metadataPath);
+        return false;
+    }
+
+    const auto restore = [&] {
+        QString ignored;
+        if (metadataExists)
+            writeTextFile(metadataPath, oldMetadata, metadataPermissions, ignored);
+        else
+            QFile::remove(metadataPath);
+        writeTextFile(bindingsPath, oldBindings, bindingsPermissions, ignored);
+        run("hyprctl", {"reload"}, 5000);
+    };
+
+    const Result reload = run("hyprctl", {"reload"}, 6000);
+    if (!reload.ok()) {
+        restore();
+        error = translate("Hyprland could not reload the new shortcut: %1")
+                    .arg(reload.err.isEmpty() ? translate("unknown error") : reload.err);
+        return false;
+    }
+    const Result validation = run("hyprctl", {"configerrors"}, 4000);
+    if (!validation.ok() || !validation.out.trimmed().isEmpty()) {
+        const QString detail = !validation.out.trimmed().isEmpty()
+            ? validation.out.trimmed()
+            : (validation.err.isEmpty() ? translate("unknown error") : validation.err);
+        restore();
+        error = translate("Hyprland rejected the new shortcut: %1. The previous configuration was restored.")
+                    .arg(detail.left(500));
+        return false;
+    }
+
+    emit toast(success, false);
+    refreshShortcuts();
+    return true;
+}
+
+QString Backend::reassignShortcut(const QString &id, const QString &keys) {
+    const QVariantMap row = shortcutById(id);
+    if (row.isEmpty())
+        return translate("That shortcut is not available.");
+    if (!row.value("editable").toBool())
+        return translate("That shortcut is read-only because it is a shared or hold binding.");
+
+    const QString newKeys = keys.trimmed();
+    if (newKeys.isEmpty() || newKeys.contains('\n') || newKeys.contains('\r'))
+        return translate("Press a key combination to assign.");
+    const QString newChord = Shortcuts::canonicalChord(newKeys);
+    if (newChord.isEmpty() || newChord.endsWith('+'))
+        return translate("Press a key combination to assign.");
+    const QString sourceChord = Shortcuts::canonicalChord(row.value("keys").toString());
+    if (newChord == sourceChord)
+        return {};
+
+    for (const auto &value : m_shortcuts) {
+        const QVariantMap other = value.toMap();
+        if (other.value("id").toString() == id)
+            continue;
+        const QString chord = Shortcuts::canonicalChord(other.value("keys").toString());
+        if (chord == sourceChord)
+            continue;
+        if (chord == newChord) {
+            return translate("%1 is already used by %2.")
+                .arg(Shortcuts::displayChord(newKeys), other.value("description").toString());
+        }
+    }
+
+    QString error;
+    QJsonObject metadata = readShortcutMetadata(error);
+    if (!error.isEmpty())
+        return error;
+    QJsonArray overrides = metadata.value("overrides").toArray();
+    QJsonArray customs = metadata.value("custom").toArray();
+    const QString overrideId = row.value("overrideId").toString();
+    const QString customId = row.value("customId").toString();
+
+    if (!overrideId.isEmpty()) {
+        bool found = false;
+        for (int i = 0; i < overrides.size(); ++i) {
+            QJsonObject item = overrides.at(i).toObject();
+            if (item.value("id").toString() != overrideId)
+                continue;
+            item.insert("keys", newKeys);
+            overrides.replace(i, item);
+            found = true;
+            break;
+        }
+        if (!found)
+            return translate("That shortcut override is missing from keybindings.json.");
+        metadata.insert("overrides", overrides);
+    } else if (!customId.isEmpty()) {
+        bool found = false;
+        for (int i = 0; i < customs.size(); ++i) {
+            QJsonObject item = customs.at(i).toObject();
+            if (item.value("id").toString() != customId)
+                continue;
+            item.insert("keys", newKeys);
+            customs.replace(i, item);
+            found = true;
+            break;
+        }
+        if (!found)
+            return translate("That custom shortcut is missing from keybindings.json.");
+        metadata.insert("custom", customs);
+    } else {
+        QString kind = row.value("kind").toString();
+        QString action = row.value("action").toString();
+        QString borrowFile = row.value("borrowFile").toString();
+        if (kind.isEmpty()) {
+            const QString file = Shortcuts::borrowFileFor(row.value("description").toString());
+            if (file.isEmpty())
+                return translate("This Omarchy action cannot be reassigned safely.");
+            kind = "borrow";
+            action = row.value("description").toString();
+            borrowFile = file;
+        }
+        if (kind == "borrow" && borrowFile.isEmpty())
+            borrowFile = Shortcuts::borrowFileFor(row.value("description").toString());
+
+        QJsonObject item;
+        item.insert("id", "ovr-" + QUuid::createUuid().toString(QUuid::WithoutBraces));
+        item.insert("sourceKeys", row.value("sourceKeys").toString().isEmpty()
+                                     ? row.value("keys").toString()
+                                     : row.value("sourceKeys").toString());
+        item.insert("sourceDescription", row.value("description").toString());
+        item.insert("keys", newKeys);
+        item.insert("description", row.value("description").toString());
+        item.insert("kind", kind);
+        item.insert("action", action);
+        item.insert("borrowFile", borrowFile);
+        item.insert("options", row.value("options").toJsonObject());
+        overrides.append(item);
+        metadata.insert("overrides", overrides);
+    }
+
+    if (!applyShortcutMetadata(metadata,
+                               translate("Shortcut reassigned to %1.")
+                                   .arg(Shortcuts::displayChord(newKeys)),
+                               error)) {
+        return error;
+    }
+    return {};
+}
+
+QString Backend::resetShortcut(const QString &id) {
+    const QVariantMap row = shortcutById(id);
+    if (row.isEmpty())
+        return translate("That shortcut is not available.");
+    const QString overrideId = row.value("overrideId").toString();
+    const QString customId = row.value("customId").toString();
+    if (overrideId.isEmpty() && customId.isEmpty())
+        return translate("This shortcut already uses the Omarchy default.");
+
+    QString error;
+    QJsonObject metadata = readShortcutMetadata(error);
+    if (!error.isEmpty())
+        return error;
+
+    if (!overrideId.isEmpty()) {
+        QJsonArray overrides = metadata.value("overrides").toArray();
+        bool found = false;
+        for (int i = overrides.size() - 1; i >= 0; --i) {
+            if (overrides.at(i).toObject().value("id").toString() == overrideId) {
+                overrides.removeAt(i);
+                found = true;
+            }
+        }
+        if (!found)
+            return translate("That shortcut override is missing from keybindings.json.");
+        metadata.insert("overrides", overrides);
+    } else {
+        QJsonArray customs = metadata.value("custom").toArray();
+        bool found = false;
+        for (int i = customs.size() - 1; i >= 0; --i) {
+            if (customs.at(i).toObject().value("id").toString() == customId) {
+                customs.removeAt(i);
+                found = true;
+            }
+        }
+        if (!found)
+            return translate("That custom shortcut is missing from keybindings.json.");
+        metadata.insert("custom", customs);
+    }
+
+    if (!applyShortcutMetadata(metadata,
+                               customId.isEmpty()
+                                   ? translate("Shortcut reset to the Omarchy default.")
+                                   : translate("Custom shortcut removed."),
+                               error)) {
+        return error;
+    }
+    return {};
+}
+
+QString Backend::addShortcut(const QString &keys, const QString &name, const QString &command) {
+    const QString newKeys = keys.trimmed();
+    const QString shortcutName = name.trimmed();
+    const QString shortcutCommand = command.trimmed();
+    if (newKeys.isEmpty() || newKeys.contains('\n') || newKeys.contains('\r'))
+        return translate("Record a key combination for this shortcut.");
+    const QString newChord = Shortcuts::canonicalChord(newKeys);
+    if (newChord.isEmpty() || newChord.endsWith('+'))
+        return translate("Record a key combination for this shortcut.");
+    if (shortcutName.isEmpty())
+        return translate("Give the shortcut a name.");
+    if (shortcutCommand.isEmpty())
+        return translate("Enter the command this shortcut should run.");
+
+    for (const auto &value : m_shortcuts) {
+        const QVariantMap other = value.toMap();
+        if (Shortcuts::canonicalChord(other.value("keys").toString()) == newChord) {
+            return translate("%1 is already used by %2.")
+                .arg(Shortcuts::displayChord(newKeys), other.value("description").toString());
+        }
+    }
+
+    QString error;
+    QJsonObject metadata = readShortcutMetadata(error);
+    if (!error.isEmpty())
+        return error;
+    QJsonArray customs = metadata.value("custom").toArray();
+    QJsonObject item;
+    item.insert("id", "custom-" + QUuid::createUuid().toString(QUuid::WithoutBraces));
+    item.insert("keys", newKeys);
+    item.insert("description", shortcutName);
+    item.insert("command", shortcutCommand);
+    customs.append(item);
+    metadata.insert("custom", customs);
+
+    if (!applyShortcutMetadata(metadata,
+                               translate("Custom shortcut added: %1.").arg(shortcutName),
+                               error)) {
+        return error;
+    }
+    return {};
+}
+
+void Backend::resetAllShortcuts() {
+    QString error;
+    QJsonObject metadata = readShortcutMetadata(error);
+    if (!error.isEmpty()) {
+        emit toast(error, true);
+        return;
+    }
+    metadata.insert("overrides", QJsonArray());
+    metadata.insert("custom", QJsonArray());
+    if (!applyShortcutMetadata(metadata, translate("All shortcuts returned to Omarchy's defaults."),
+                               error)) {
+        emit toast(error, true);
+    }
+}
+
 bool Backend::taskFor(const QString &id, const QVariant &value, Task &task) const {
     const auto inList = [](const QStringList &list, const QString &needle) {
         return list.contains(needle);
@@ -1120,6 +1854,18 @@ void Backend::setValue(const QString &id, const QVariant &value) {
 }
 
 void Backend::activate(const QString &id) {
+    if (id == "keyboard.open") {
+        emit shortcutsRequested(false);
+        return;
+    }
+    if (id == "keyboard.add") {
+        emit shortcutsRequested(true);
+        return;
+    }
+    if (id == "keyboard.reset") {
+        resetAllShortcuts();
+        return;
+    }
     if (id == "about.copy") {
         copySystemInfo();
         return;

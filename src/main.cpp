@@ -50,7 +50,7 @@ int main(int argc, char *argv[]) {
     QString startOverlay;
     for (int index = 1; index < argc; ++index) {
         if (std::strcmp(argv[index], "--version") == 0) {
-            std::printf("nexus 1.1.1\n");
+            std::printf("nexus 1.2.0\n");
             return 0;
         }
         if (std::strcmp(argv[index], "--demo") == 0)
@@ -74,7 +74,7 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("nexus");
     app.setApplicationDisplayName("Nexus");
-    app.setApplicationVersion("1.1.1");
+    app.setApplicationVersion("1.2.0");
     app.setOrganizationName("Omarchy");
 
     // Matches the window to nexus.desktop, so the compositor (Wayland app_id)

@@ -334,7 +334,7 @@ QVariantList Settings::build(const QVariantMap &state) {
     // ----------------------------------------------------------------- input
 
     const auto input = sectionItem(
-        "input", t("Input"), t("Keyboard, layouts, input methods and keybindings"),
+        "input", t("Input"), t("Keyboard layouts, input methods and devices"),
         QStringLiteral("\uf11c"),
         QVariantList{
             groupItem(t("Keyboard"),
@@ -363,9 +363,32 @@ QVariantList Settings::build(const QVariantMap &state) {
                           actionItem("input.config", t("Input devices"),
                                      t("Touchpad, mouse and keyboard options live here."),
                                      t("Edit")),
-                          actionItem("input.keybindings", t("Keybindings"),
-                                     t("Your personal Hyprland key bindings."),
-                                     t("Edit")),
+                          actionItem("input.keybindings", t("Omarchy keybindings"),
+                                     t("Open Omarchy's read-only keybinding list."),
+                                     t("Open")),
+                      }),
+        });
+
+    // -------------------------------------------------------------- keyboard
+
+    const auto keyboard = sectionItem(
+        "keyboard", t("Keyboard"), t("Every Omarchy shortcut, rebindable and resettable"),
+        QStringLiteral("\uf11c"),
+        QVariantList{
+            groupItem(t("Shortcut Editor"),
+                      QVariantList{
+                          actionItem("keyboard.open", t("Keyboard shortcuts"),
+                                     t("Browse every binding Omarchy loads, including yours."),
+                                     t("Open")),
+                          actionItem("keyboard.add", t("Add custom shortcut"),
+                                     t("Bind your own command to a key combination."),
+                                     t("Add")),
+                          actionItem("keyboard.reset", t("Return to defaults"),
+                                     t("Remove Nexus overrides and custom shortcuts; Omarchy defaults return."),
+                                     t("Reset"), true, true),
+                          infoItem("keyboard.file", t("Managed block"),
+                                   t("Nexus writes a marked block in bindings.lua and leaves the rest untouched."),
+                                   QStringLiteral("bindings.lua"), "ok"),
                       }),
         });
 
@@ -799,5 +822,6 @@ QVariantList Settings::build(const QVariantMap &state) {
                       }),
         });
 
-    return QVariantList{appearance, display, input, network, sound, power, system, security, about};
+    return QVariantList{appearance, display, input, keyboard, network, sound, power,
+                        system, security, about};
 }

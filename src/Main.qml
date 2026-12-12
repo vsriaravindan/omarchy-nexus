@@ -335,31 +335,47 @@ ApplicationWindow {
             selectSection(startSection)
         if (typeof startOverlay === "undefined" || startOverlay === "")
             return
-        if (startOverlay === "help") {
+
+        switch (startOverlay) {
+        case "help":
             helpPopup.open()
-        } else if (startOverlay === "wifi") {
+            break
+        case "wifi":
             wifiPopup.start()
-        } else if (startOverlay === "confirm") {
+            break
+        case "confirm":
             confirmPopup.ask({
                 label: qsTr("Reboot this machine"),
                 description: qsTr("The session ends and the machine restarts."),
                 note: "",
                 danger: true
             })
-        } else if (startOverlay === "choice") {
+            break
+        case "choice":
             selectSection(0)
             selectById("theme")
             Qt.callLater(function() { win.openChoiceId = "theme" })
-        } else if (startOverlay === "search") {
+            break
+        case "search":
             searchField.text = "volume"
             focusSearch()
-        } else if (startOverlay === "idle") {
-            selectSection(5)
+            break
+        case "idle":
+            selectSection(6)
             Qt.callLater(function() {
                 win.selectById("power.idle.timeout")
                 if (list)
                     list.positionViewAtIndex(win.selectedRow, ListView.Center)
             })
+            break
+        case "keys":
+            selectSection(3)
+            Qt.callLater(function() { backend.activate("keyboard.open") })
+            break
+        case "keyadd":
+            selectSection(3)
+            Qt.callLater(function() { backend.activate("keyboard.add") })
+            break
         }
     }
 
@@ -395,6 +411,12 @@ ApplicationWindow {
     Connections {
         target: backend
         function onToast(message, error) { win.showToast(message, error) }
+        function onShortcutsRequested(add) {
+            if (add)
+                keysPopup.openAdd()
+            else
+                keysPopup.openList()
+        }
     }
 
     HudBackground {
@@ -407,6 +429,8 @@ ApplicationWindow {
         focus: true
 
         Keys.onPressed: function(event) {
+            if (keysPopup.opened)
+                return
             if (searchField.activeFocus)
                 return
             var key = event.key
@@ -1253,12 +1277,30 @@ ApplicationWindow {
         onClosed: keyRoot.forceActiveFocus()
     }
 
+    HudKeys {
+        id: keysPopup
+        onDismissed: keyRoot.forceActiveFocus()
+        onResetAllRequested: {
+            win.pendingConfirmId = "keyboard.reset"
+            win.pendingConfirmValue = null
+            confirmPopup.ask({
+                label: qsTr("Reset all shortcuts"),
+                description: qsTr("Remove every Nexus shortcut override and custom shortcut."),
+                note: qsTr("Omarchy's defaults return; bindings outside the Nexus block stay untouched."),
+                danger: true
+            })
+        }
+    }
+
     HudConfirm {
         id: confirmPopup
         onClosed: {
             win.pendingConfirmId = ""
             win.pendingConfirmValue = null
-            keyRoot.forceActiveFocus()
+            if (keysPopup.opened)
+                keysPopup.takeFocus()
+            else
+                keyRoot.forceActiveFocus()
         }
         onConfirmed: {
             if (win.pendingConfirmValue !== null) {
@@ -1268,7 +1310,10 @@ ApplicationWindow {
             }
             win.pendingConfirmId = ""
             win.pendingConfirmValue = null
-            keyRoot.forceActiveFocus()
+            if (keysPopup.opened)
+                keysPopup.takeFocus()
+            else
+                keyRoot.forceActiveFocus()
         }
     }
 

@@ -5,6 +5,7 @@
 #include <QtTest>
 
 #include "settings.h"
+#include "shortcuts.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -143,6 +144,80 @@ private slots:
         QCOMPARE(Settings::parsePercent("unknown"), -1);
     }
 
+    void shortcutsNormalizeChords()
+    {
+        QCOMPARE(Shortcuts::canonicalChord("SUPER + code:10"), QString("SUPER+1"));
+        QCOMPARE(Shortcuts::displayChord("SUPER + code:10"), QString("SUPER + 1"));
+        QCOMPARE(Shortcuts::canonicalChord("SUPER + shift + K"), QString("SUPER+SHIFT+K"));
+        QCOMPARE(Shortcuts::canonicalChord("SUPER + ,"), QString("SUPER+COMMA"));
+        QCOMPARE(Shortcuts::displayChord("SUPER + grave"), QString("SUPER + GRAVE"));
+        QCOMPARE(Shortcuts::displayChord("XF86AudioRaiseVolume"), QString("XF86AudioRaiseVolume"));
+        QCOMPARE(Shortcuts::luaQuote("a\"b\n"), QString("\"a\\\"b\\n\""));
+    }
+
+    void shortcutsCategorize()
+    {
+        QCOMPARE(Shortcuts::categoryFor("Switch to workspace 2", false), QString("Workspaces"));
+        QCOMPARE(Shortcuts::categoryFor("Volume up", false), QString("Media & input"));
+        QCOMPARE(Shortcuts::categoryFor("Keybindings", false), QString("Apps & menus"));
+        QCOMPARE(Shortcuts::categoryFor("Full screen", false), QString("Windows"));
+        QCOMPARE(Shortcuts::categoryFor("Lock system", false), QString("System"));
+        QCOMPARE(Shortcuts::categoryFor("My thing", false), QString("Other"));
+        QCOMPARE(Shortcuts::categoryFor("My thing", true), QString("Custom"));
+    }
+
+    void shortcutsManagedBlock()
+    {
+        QJsonObject options;
+        options.insert("locked", true);
+        options.insert("repeating", true);
+        QJsonObject overrideItem;
+        overrideItem.insert("sourceKeys", "SUPER + K");
+        overrideItem.insert("keys", "SUPER + F1");
+        overrideItem.insert("description", "Keybindings");
+        overrideItem.insert("kind", "exec");
+        overrideItem.insert("action", "omarchy-menu-keybindings");
+        overrideItem.insert("options", options);
+        QJsonObject metadata;
+        metadata.insert("overrides", QJsonArray{overrideItem});
+        metadata.insert("custom", QJsonArray{});
+
+        const QString block = Shortcuts::managedBlock(metadata);
+        QVERIFY(block.contains("-- >>> nexus-managed-shortcuts >>>"));
+        QVERIFY(block.contains("hl.unbind(\"SUPER + K\")"));
+        QVERIFY(block.contains("o.bind(\"SUPER + F1\", \"Keybindings\", \"omarchy-menu-keybindings\", { locked = true, repeating = true })"));
+
+        const QString original = "o.bind(\"SUPER + X\", \"Existing\", \"cmd\")\n";
+        QString error;
+        const QString merged = Shortcuts::withManagedBlock(original, block, error);
+        QVERIFY(error.isEmpty());
+        QVERIFY(merged.contains("SUPER + X"));
+        bool found = false;
+        const QString stripped = Shortcuts::stripManagedBlock(merged, &found, error);
+        QVERIFY(error.isEmpty());
+        QVERIFY(found);
+        QCOMPARE(stripped.trimmed(), original.trimmed());
+    }
+
+    void shortcutsBorrowBlock()
+    {
+        QJsonObject overrideItem;
+        overrideItem.insert("sourceKeys", "SUPER + C");
+        overrideItem.insert("keys", "SUPER + F2");
+        overrideItem.insert("description", "Universal copy");
+        overrideItem.insert("kind", "borrow");
+        overrideItem.insert("action", "Universal copy");
+        overrideItem.insert("borrowFile", Shortcuts::borrowFileFor("Universal copy"));
+        QJsonObject metadata;
+        metadata.insert("overrides", QJsonArray{overrideItem});
+        metadata.insert("custom", QJsonArray{});
+        const QString block = Shortcuts::managedBlock(metadata);
+        QVERIFY(block.contains("local function nexus_borrow"));
+        QVERIFY(block.contains("default/hypr/bindings/clipboard.lua"));
+        QVERIFY(block.contains("nexus_borrowed_1"));
+        QVERIFY(block.contains("o.bind(\"SUPER + F2\", \"Universal copy\""));
+    }
+
     void formatsUptime()
     {
         QCOMPARE(Settings::formatUptime(0), QString("0m"));
@@ -167,7 +242,7 @@ private slots:
     void buildsEverySector()
     {
         const auto sections = Settings::build(baseState());
-        QCOMPARE(sections.size(), 9);
+        QCOMPARE(sections.size(), 10);
 
         const auto item = findItem(sections, "theme");
         QCOMPARE(item.value("type").toString(), QString("choice"));
@@ -184,6 +259,12 @@ private slots:
                  QString("slider"));
         QCOMPARE(findItem(sections, "power.suspend").value("confirm").toBool(), true);
         QCOMPARE(findItem(sections, "power.reboot").value("danger").toBool(), true);
+
+        QCOMPARE(findItem(sections, "keyboard.open").value("type").toString(), QString("action"));
+        QCOMPARE(findItem(sections, "keyboard.add").value("type").toString(), QString("action"));
+        QCOMPARE(findItem(sections, "keyboard.reset").value("type").toString(), QString("action"));
+        QCOMPARE(findItem(sections, "keyboard.reset").value("confirm").toBool(), true);
+        QCOMPARE(findItem(sections, "keyboard.reset").value("danger").toBool(), true);
 
         const auto idleLock = findItem(sections, "power.idle.lock");
         QCOMPARE(idleLock.value("type").toString(), QString("choice"));
@@ -242,7 +323,7 @@ private slots:
     void missingOptionalStateStillBuilds()
     {
         const auto sections = Settings::build({});
-        QCOMPARE(sections.size(), 9);
+        QCOMPARE(sections.size(), 10);
         QCOMPARE(findItem(sections, "power.battery").value("display").toString(),
                  QString("No battery"));
         QCOMPARE(findItem(sections, "display.nightlight").value("type").toString(),

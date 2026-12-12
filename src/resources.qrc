@@ -13,6 +13,8 @@
         <file alias="HudHelp.qml">HudHelp.qml</file>
         <file alias="HudConfirm.qml">HudConfirm.qml</file>
         <file alias="HudWifi.qml">HudWifi.qml</file>
+        <file alias="HudKeys.qml">HudKeys.qml</file>
+        <file alias="keybindings-scan.lua">keybindings-scan.lua</file>
         <file alias="i18n/en.json">i18n/en.json</file>
     </qresource>
 </RCC>

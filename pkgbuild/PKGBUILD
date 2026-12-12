@@ -1,12 +1,12 @@
 # Maintainer: Sri <sri@localhost>
 pkgname=nexus
-pkgver=1.1.1
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="Futuristic control center for the Omarchy desktop"
 arch=('x86_64')
 url="https://github.com/sri/nexus"
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'hicolor-icon-theme')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'hicolor-icon-theme' 'lua')
 makedepends=('qt6-base' 'qt6-declarative')
 source=()
 sha256sums=()
